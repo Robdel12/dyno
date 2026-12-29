@@ -1,6 +1,10 @@
 let clipboard = Object.freeze(['clipboard-read', 'clipboard-write']);
 let none = Object.freeze([]);
 
+// Reading or clearing an armed dialog belongs to its test, even when
+// accepting a form submission has already replaced the app document.
+export let finishesDialog = kind => kind === 'dialog-result' || kind === 'dialog-cancel';
+
 export function nativeCapabilities(name = null) {
   let chromium = ['chromium', 'chrome', 'edge'].includes(name);
   let managed = chromium || ['firefox', 'webkit'].includes(name);
@@ -24,6 +28,7 @@ export function nativeCapabilities(name = null) {
 let properties = Object.freeze({
   key: ['kind', 'key'],
   pointer: ['kind', 'x', 'y'],
+  drag: ['kind', 'x', 'y', 'toX', 'toY'],
   permissions: ['kind', 'permissions'],
   authenticator: ['kind'],
   'remove-authenticator': ['kind'],
@@ -40,6 +45,7 @@ let properties = Object.freeze({
 let requiredCapability = Object.freeze({
   key: 'keyboard',
   pointer: 'pointer',
+  drag: 'pointer',
   authenticator: 'authenticator',
   'remove-authenticator': 'authenticator',
   offline: 'offline',
@@ -55,7 +61,15 @@ let requiredCapability = Object.freeze({
 let invalid = (message) => Object.assign(new Error(message), { status: 400 });
 let unavailable = (message) => Object.assign(new Error(message), { status: 422 });
 
-export function normalizeNative(input, capabilities) {
+function pointerPoint(x, y, viewport) {
+  if (![x, y].every(value => Number.isFinite(value) && value >= 0))
+    throw invalid('Native pointer coordinates must be finite, nonnegative viewport coordinates.');
+  if (viewport && (x >= viewport.width || y >= viewport.height))
+    throw invalid('Native pointer coordinates must be inside the app viewport.');
+  return { x, y };
+}
+
+export function normalizeNative(input, capabilities, viewport) {
   if (
     !input ||
     typeof input !== 'object' ||
@@ -81,11 +95,14 @@ export function normalizeNative(input, capabilities) {
         throw invalid('Native keyboard input needs a key or key combination of 1–100 characters.');
       return Object.freeze({ kind: input.kind, key: input.key });
     case 'pointer':
-      if (![input.x, input.y].every((value) => Number.isFinite(value) && value >= 0))
-        throw invalid(
-          'Native pointer coordinates must be finite, nonnegative viewport coordinates.',
-        );
-      return Object.freeze({ kind: input.kind, x: input.x, y: input.y });
+      return Object.freeze({ kind: input.kind, ...pointerPoint(input.x, input.y, viewport) });
+    case 'drag': {
+      let from = pointerPoint(input.x, input.y, viewport);
+      let to = pointerPoint(input.toX, input.toY, viewport);
+      if (from.x === to.x && from.y === to.y)
+        throw invalid('Native drag needs two different viewport points.');
+      return Object.freeze({ kind: input.kind, ...from, toX: to.x, toY: to.y });
+    }
     case 'permissions': {
       if (
         !Array.isArray(input.permissions) ||

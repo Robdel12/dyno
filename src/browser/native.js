@@ -16,6 +16,15 @@
  *
  * These work with scopes and custom interactors. `nativePress` uses the focused element; it doesn't focus a selector for you. Hover scrolls to a visible point that receives pointer input. Stale or covered targets fail. After an action navigates, assert on the destination with Interactor.
  *
+ * Use `app.native.drag(from, to)` when a control captures the pointer with `setPointerCapture()`. Both points must be inside the app viewport. Measure a visible target in CSS pixels before dragging it.
+ *
+ * ```js
+ * let handle = await I.find('$(button[aria-label="Resize sidebar"])');
+ * let { left, top, width, height } = handle.getBoundingClientRect();
+ * let from = { x: left + width / 2, y: top + height / 2 };
+ * await app.native.drag(from, { x: from.x + 120, y: from.y });
+ * ```
+ *
  * Use `setColorScheme('dark' | 'light' | 'no-preference')` for system appearance. `blockExternalRequests()` blocks app-page HTTP requests outside the gateway origin and records up to 1,000 recent URLs; `blockedRequests()` returns them. It doesn't block WebSockets, service-worker traffic, or companion requests. Both settings reset between tests.
  *
  * ## Handle a dialog
@@ -66,6 +75,12 @@
  * Move the real pointer to app viewport coordinates.
  *
  * @api NativeBrowser.move
+ */
+
+/**
+ * Drag with the left mouse button between two distinct viewport points in CSS pixels. Requires native pointer support. Dyno releases the button even if the drag is interrupted.
+ *
+ * @api NativeBrowser.drag
  */
 
 /**
@@ -122,7 +137,7 @@
  */
 
 /**
- * A point in CSS pixels. Pointer moves use viewport coordinates; hover positions use the element’s bounding box.
+ * A point in CSS pixels. Pointer moves and drags use viewport coordinates. Hover positions use the element’s bounding box.
  *
  * @api NativePoint
  */
@@ -251,7 +266,7 @@ export function createNative({
     measure('native', name, () => {
       signal.throwIfAborted();
       let normalized = normalizeNative(input, supported);
-      let allowBlank = !['key', 'pointer'].includes(normalized.kind);
+      let allowBlank = !['key', 'pointer', 'drag'].includes(normalized.kind);
       return operation(
         { operation: 'native', input: normalized },
         () => {
@@ -276,6 +291,12 @@ export function createNative({
         kind: 'pointer',
         x: point?.x,
         y: point?.y,
+      }),
+    drag: (from, to) =>
+      invoke('Drag pointer', {
+        kind: 'drag',
+        x: from?.x, y: from?.y,
+        toX: to?.x, toY: to?.y,
       }),
     setColorScheme: (value) => invoke(`Set color scheme to ${value}`, { kind: 'color-scheme', value }),
     blockExternalRequests: () => invoke('Block external app requests', { kind: 'block-external' }),
@@ -329,14 +350,15 @@ export function createNative({
               await invoke('Arm browser dialog', { kind: 'dialog', ...options });
               armed = true;
               value = await work();
-              currentDocument(appWindow, readState, signal, true);
-              return { documentId: readState().readyId };
             },
-            () => value,
+            () => {
+              armed = false;
+              return value;
+            },
           );
         } finally {
           if (armed && !signal.aborted)
-            await invoke('Disarm browser dialog', { kind: 'dialog-cancel' });
+            await operation({ operation: 'native', input: { kind: 'dialog-cancel' } });
         }
       }),
   });

@@ -259,7 +259,7 @@ test('browser reload waits for the previous project drain before admitting a new
   let { url, appURL } = await session.waitForEvent('ready');
   let first = await session.waitForEvent('capture');
   await fetch(new URL('/queued', appURL), { signal: t.signal });
-  await writeFile(fixture.directory + '/tests/browser/workflow.test.js', `import {describe,test} from 'dyno';
+  await writeFile(fixture.directory + '/tests/browser/workflow.test.js', `import {describe,test} from '@dyno-test/dyno';
     describe('Replacement',()=>{test('starts after old work commits',async({app,I})=>{
       await app.goto('/next');await I.find('Background saves').visible();
       let trace=await(await app.request('/trace')).json();

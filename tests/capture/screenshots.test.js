@@ -578,6 +578,50 @@ test('waits for capture acknowledgement', async ({ app }) => {
   },
 );
 
+for (let masked of [false, true]) {
+  test(masked
+    ? 'a Chromium full-page screenshot rejects outdated mask coordinates when content arrives'
+    : 'a Chromium full-page screenshot includes content that arrived after the request', {
+    ...managedOptions, skip: name !== 'chromium',
+  }, async t => {
+    let fixture = await project(t, {
+      config: { browser, viewport: { width: 800, height: 600 } },
+      source: `
+  describe('Full page', () => {
+    test('captures a growing page', async ({ app }) => {
+      await app.goto('/');
+      let controlled = new Promise(resolve =>
+        window.top.navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+      let registration = await navigator.serviceWorker.register('/capture-gate.js', { scope: '/' });
+      await navigator.serviceWorker.ready;
+      if (!window.top.navigator.serviceWorker.controller) await controlled;
+      let mask = ${masked} ? [app.document.querySelector('input')] : [];
+      let capture = app.screenshot('late content', { fullPage: true, mask });
+      await app.request('/api/capture-before');
+      let footer = app.document.createElement('footer');
+      footer.style.cssText = 'position:absolute;top:800px;left:0;width:100%;height:80px;background:#097465';
+      app.document.body.append(footer);
+      await app.request('/api/release-capture', { method: 'POST' });
+      await capture;
+      await registration.unregister();
+    });
+  });`,
+    });
+    let result = await fixture.run().completion;
+    if (masked) {
+      assert.equal(result.summary?.failed, 1, result.stderr + result.stdout);
+      assert.match(result.events.find(event => event.type === 'test').error.message, /Screenshot dimensions do not match/);
+      assert.equal(result.events.some(event => event.type === 'attachment'), false);
+      return;
+    }
+    assert.equal(result.code, 0, result.stderr + result.stdout);
+    let { attachment } = result.events.find(event => event.type === 'attachment');
+    let image = PNG.sync.read(await readFile(attachment.path));
+    assert.deepEqual([attachment.width, attachment.height], [800, 880]);
+    assert.deepEqual([...image.data.subarray(-4)], [9, 116, 101, 255]);
+  });
+}
+
 test(
   'a host resize cannot turn stale pixels into a different device pixel ratio',
   managedOptions,

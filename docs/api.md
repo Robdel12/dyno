@@ -80,6 +80,7 @@ Signatures: [browser types](../types/index.d.ts), [configuration](../types/confi
 | `NativeBrowser.capabilities` | Inspect support before a browser-specific workflow. Manual URL sessions expose unavailable capabilities. |
 | `NativeBrowser.press` | Send a real key or chord. Prefer `I.nativePress` when composing Interactor workflows. |
 | `NativeBrowser.move` | Move the real pointer to app viewport coordinates. |
+| `NativeBrowser.drag` | Drag with the left mouse button between two distinct viewport points in CSS pixels. Requires native pointer support. Dyno releases the button even if the drag is interrupted. |
 | `NativeBrowser.hover` | Hover a connected element in the current document. Prefer `I.find(...).then.nativeHover()` for a DOM target. |
 | `NativeBrowser.grantPermissions` | Grant supported permissions for this execution. Check the advertised permission names first. |
 | `NativeBrowser.enableVirtualAuthenticator` | Create a Chromium virtual authenticator for a real WebAuthn workflow. |
@@ -89,7 +90,7 @@ Signatures: [browser types](../types/index.d.ts), [configuration](../types/confi
 | `NativeBrowser.consoleMessages` | Read recent browser console messages without evaluating objects in the app. |
 | `NativeBrowser.withDialog` | Handle a dialog opened by the callback, then remove the handler. Optionally check its exact message or supply prompt `text`. Returns the callback result. |
 | `NativeCapabilities` | Check support before a browser-specific workflow. Virtual authenticators and app offline require Chromium; clipboard permission support varies by engine. Manual URL runs have no native capabilities. |
-| `NativePoint` | A point in CSS pixels. Pointer moves use viewport coordinates; hover positions use the element’s bounding box. |
+| `NativePoint` | A point in CSS pixels. Pointer moves and drags use viewport coordinates. Hover positions use the element’s bounding box. |
 | `NativeHoverOptions` | Optionally choose a point inside the target element. Without it, Dyno chooses a visible point that receives pointer input. |
 | `NativeDialogOptions` | Accept or dismiss the next dialog opened by the callback. Optionally require a message and supply prompt text. |
 | `NativeConsoleMessage` | A captured console entry with its sequence ID, type and text. |

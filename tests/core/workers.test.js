@@ -145,17 +145,17 @@ test('session identity is frozen and shared during startup while registration cl
   assert.notEqual(ids[0], ids[1]);
 });
 
-test('invalid project workers fail before app startup and still run project teardown', { timeout: 15000 }, async t => {
-  for (let [value, message] of [
-    ['undefined', /must return a project worker/],
-    ['null', /must return a project worker/],
-    ['false', /must return a project worker/],
-    ["{webserver:{url:'http://127.0.0.1:3000'}}", /Unknown project worker option: webserver/],
-    ['{fixtures:[]}', /fixtures must be an object/],
-    ['{fixtures:new Date()}', /fixtures must be JSON-serializable/],
-    ["{fixtures:{get user(){return 'Alice'}}}", /fixtures must be JSON-serializable/],
-    ['{drain:42}', /drain must be a function/],
-  ]) {
+for (let [value, message] of [
+  ['undefined', /must return a project worker/],
+  ['null', /must return a project worker/],
+  ['false', /must return a project worker/],
+  ["{webserver:{url:'http://127.0.0.1:3000'}}", /Unknown project worker option: webserver/],
+  ['{fixtures:[]}', /fixtures must be an object/],
+  ['{fixtures:new Date()}', /fixtures must be JSON-serializable/],
+  ["{fixtures:{get user(){return 'Alice'}}}", /fixtures must be JSON-serializable/],
+  ['{drain:42}', /drain must be a function/],
+]) {
+  test(`rejects worker ${value} before app startup and still runs teardown`, { timeout: 15000 }, async t => {
     let fixture = await project(t, {
       config: { setup: './setup.js' },
       files: { 'setup.js': `import {writeFile} from 'node:fs/promises';
@@ -167,8 +167,8 @@ test('invalid project workers fail before app startup and still run project tear
     assert.equal(result.events.some(event => event.type === 'ready'), false);
     assert.equal(await readFile(join(fixture.directory, 'cleaned.txt'), 'utf8'), 'done');
     await assert.rejects(fetch(`http://127.0.0.1:${fixture.port}`));
-  }
-});
+  });
+}
 
 test('malformed project teardown fails before app startup', { timeout: 15000 }, async t => {
   let fixture = await project(t, {

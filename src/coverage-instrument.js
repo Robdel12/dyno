@@ -9,7 +9,7 @@
  * You can also use Dyno's Node helper to instrument compiled JavaScript. Call it after your compiler and before bundling, with the compiler's source map. Keep instrumentation off in normal development and production builds.
  *
  * ```js
- * import { instrumentCoverage } from 'dyno/coverage';
+ * import { instrumentCoverage } from '@dyno-test/dyno/coverage';
  *
  * let result = instrumentCoverage({
  *   code: compiled.code,

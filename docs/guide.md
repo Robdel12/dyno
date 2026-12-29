@@ -11,10 +11,10 @@ Start with a workflow you care about. We'll use saving a contact here; swap in y
 
 ### Install Dyno
 
-You'll need Node 24+. Install from GitHub for now, then download Chromium once:
+You'll need Node 24+. The package is `@dyno-test/dyno` and the command is `dyno`. For unreleased changes, including builds before the first npm release, use `npm install --save-dev github:Robdel12/dyno` in place of the first command.
 
 ```sh
-npm install --save-dev github:Robdel12/dyno
+npm install --save-dev @dyno-test/dyno
 npx dyno init
 npx dyno install
 ```
@@ -43,7 +43,7 @@ Dyno starts that command for you. Locally, `reuseExistingServer` lets you use an
 Replace the example test in `tests/browser`:
 
 ```js
-import { describe, test } from 'dyno';
+import { describe, test } from '@dyno-test/dyno';
 
 describe('Contacts', () => {
   test('saves a contact', async ({ app, I }) => {
@@ -142,7 +142,7 @@ Ordinary actions use DOM methods and synthetic events. For browser defaults such
 Give each group of workflows a name with `describe`. Keep its setup and cleanup there too:
 
 ```js
-import { describe, test, beforeEach } from 'dyno';
+import { describe, test, beforeEach } from '@dyno-test/dyno';
 
 describe('Authentication', () => {
   beforeEach(async ({ app }) => {
@@ -185,7 +185,7 @@ Once a few tests use the same form or component, give that workflow a name. Keep
 
 ```js
 // tests/interactors/login.js
-import { defineInteractor } from 'dyno';
+import { defineInteractor } from '@dyno-test/dyno';
 
 export let LoginForm = defineInteractor({
   actions: {
@@ -237,7 +237,7 @@ Keep navigation, fixture requests, screenshots and named steps in the surroundin
 Start with your app's command and URL. Paths are relative to `dyno.config.js`.
 
 ```js
-import { defineConfig } from 'dyno/config';
+import { defineConfig } from '@dyno-test/dyno/config';
 
 export default defineConfig({
   testDir: 'tests/browser',
@@ -370,10 +370,10 @@ The gateway accepts UTF-8 HTML, including gzip, deflate, and Brotli, up to 10 MB
 
 ## Named app fixtures
 
-Use `app.fixture` to create committed records through your app's real factories, then test them through the UI. Import the Node helpers from `dyno/fixtures`; your app keeps its factories and database connections.
+Use `app.fixture` to create committed records through your app's real factories, then test them through the UI. Import the Node helpers from `@dyno-test/dyno/fixtures`; your app keeps its factories and database connections.
 
 ```js
-import { defineFixtureOperations, createFixtureController, createFixtureHttpHandler } from 'dyno/fixtures';
+import { defineFixtureOperations, createFixtureController, createFixtureHttpHandler } from '@dyno-test/dyno/fixtures';
 
 let controller = createFixtureController({
   workerId,
@@ -393,7 +393,7 @@ Call `handleFixtures(request, response)` before your normal Node app handler. It
 Connect the worker's lifecycle callbacks in Node setup:
 
 ```js
-import { connectFixtureControl } from 'dyno/fixtures';
+import { connectFixtureControl } from '@dyno-test/dyno/fixtures';
 
 let control = connectFixtureControl({ url: appOrigin, workerId, token: privateControlToken });
 return {
@@ -517,9 +517,9 @@ Dyno transpiles TypeScript without checking it. Run your project's `tsc --noEmit
 To type values from Node setup, extend `Fixtures` in your project:
 
 ```ts
-import 'dyno';
+import '@dyno-test/dyno';
 
-declare module 'dyno' {
+declare module '@dyno-test/dyno' {
   interface Fixtures { contactId: string }
 }
 ```
@@ -567,7 +567,7 @@ Your app's build adds Istanbul counters to the code it serves. Existing Istanbul
 You can also use Dyno's Node helper to instrument compiled JavaScript. Call it after your compiler and before bundling, with the compiler's source map. Keep instrumentation off in normal development and production builds.
 
 ```js
-import { instrumentCoverage } from 'dyno/coverage';
+import { instrumentCoverage } from '@dyno-test/dyno/coverage';
 
 let result = instrumentCoverage({
   code: compiled.code,
@@ -725,6 +725,15 @@ await I.nativeMove({ x: 0, y: 0 });
 ```
 
 These work with scopes and custom interactors. `nativePress` uses the focused element; it doesn't focus a selector for you. Hover scrolls to a visible point that receives pointer input. Stale or covered targets fail. After an action navigates, assert on the destination with Interactor.
+
+Use `app.native.drag(from, to)` when a control captures the pointer with `setPointerCapture()`. Both points must be inside the app viewport. Measure a visible target in CSS pixels before dragging it.
+
+```js
+let handle = await I.find('$(button[aria-label="Resize sidebar"])');
+let { left, top, width, height } = handle.getBoundingClientRect();
+let from = { x: left + width / 2, y: top + height / 2 };
+await app.native.drag(from, { x: from.x + 120, y: from.y });
+```
 
 Use `setColorScheme('dark' | 'light' | 'no-preference')` for system appearance. `blockExternalRequests()` blocks app-page HTTP requests outside the gateway origin and records up to 1,000 recent URLs; `blockedRequests()` returns them. It doesn't block WebSockets, service-worker traffic, or companion requests. Both settings reset between tests.
 

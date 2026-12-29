@@ -10,7 +10,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       let input = await event.request.clone().json();
-      if (input.operation === 'screenshot' && input.name === 'host resize race') {
+      if (input.operation === 'screenshot' && ['host resize race', 'late content'].includes(input.name)) {
         await fetch('/api/capture-before', { method: 'POST' });
         await fetch('/api/release-capture');
       }

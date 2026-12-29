@@ -1,5 +1,5 @@
-import Interaction from '../interaction';
-import Context from '../context';
+import Interaction from '../interaction.js';
+import Context from '../context.js';
 
 /**
  * @param {string} string

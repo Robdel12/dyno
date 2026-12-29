@@ -8,10 +8,10 @@ The app gets the full window, with tests in a companion window and a reporter yo
 
 ## Try it in your app
 
-Dyno is early and isn't published to npm yet. You'll need Node 24+.
+You'll need Node 24+. For unreleased changes, including builds before the first npm release, use `npm install --save-dev github:Robdel12/dyno` in place of the first command.
 
 ```sh
-npm install --save-dev github:Robdel12/dyno
+npm install --save-dev @dyno-test/dyno
 npx dyno init
 npx dyno install
 ```
@@ -19,7 +19,7 @@ npx dyno install
 Set your app's command and URL in `dyno.config.js`, then write a test:
 
 ```js
-import { describe, test } from 'dyno';
+import { describe, test } from '@dyno-test/dyno';
 
 describe('Contacts', () => {
   test('saves a contact', async ({ app, I }) => {

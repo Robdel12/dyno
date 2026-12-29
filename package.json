@@ -1,7 +1,13 @@
 {
-  "name": "dyno",
+  "name": "@dyno-test/dyno",
   "version": "0.1.0",
   "description": "Browser-local acceptance tests from a URL",
+  "homepage": "https://robdel12.github.io/dyno/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Robdel12/dyno.git"
+  },
+  "bugs": "https://github.com/Robdel12/dyno/issues",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -73,7 +79,9 @@
     "playwright-core": "1.64.1",
     "pngjs": "7.0.0"
   },
-  "private": true,
+  "publishConfig": {
+    "access": "public"
+  },
   "devDependencies": {
     "@babel/core": "7.29.13",
     "@types/node": "24.19.2",

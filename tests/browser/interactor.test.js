@@ -74,7 +74,7 @@ test('select changes can navigate without resolving the retired document', { tim
 
 test('pending chains cannot bind scopes or custom interactors and change the wrong contact', { timeout: 90000 }, async t => {
   let fixture = await project(t, { source: `
-    import { defineInteractor } from 'dyno';
+    import { defineInteractor } from '@dyno-test/dyno';
     let Contact = defineInteractor({ actions: {
       *rename(name) { yield this.find('Name').then.fill(name); },
     } });
@@ -115,7 +115,7 @@ test('custom interactors compose native actions without changing siblings, scope
   let fixture = await project(t, {
     files: {
       'tests/browser/contacts.js': `
-        import { defineInteractor } from 'dyno';
+        import { defineInteractor } from '@dyno-test/dyno';
         export let Contact = defineInteractor({
           actions: {
             *rename(name) { yield this.find('Name').then.fill(name); },
@@ -175,7 +175,7 @@ test('edit independent contacts', async ({app,I}) => {
 
 test('custom interactors never search outside a missing root', { timeout: 90000 }, async t => {
   let fixture = await project(t, { source: `
-    import { defineInteractor } from 'dyno';
+    import { defineInteractor } from '@dyno-test/dyno';
     let Contact = defineInteractor({ actions: {
       *rename(name) { yield this.find('Name').then.fill(name); },
     } });

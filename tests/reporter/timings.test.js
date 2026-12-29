@@ -13,7 +13,7 @@ test('a developer can identify slow work in JSON, the live reporter, and an offl
     files: {
       'setup.js': 'export default () => ({ fixtures: { contact: "Robert" }, teardown() {} });',
       'tests/browser/contacts.js': `
-import { defineInteractor } from 'dyno';
+import { defineInteractor } from '@dyno-test/dyno';
 export let Contact = defineInteractor({ actions: {
   async save(name) {
     await this.find('$(input[name=name])').then.fill(name);

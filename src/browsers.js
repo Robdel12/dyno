@@ -12,6 +12,8 @@ export function browserEngine(name) {
 
 export let chromiumFamily = (name) => browserEngine(name) === chromium;
 
+export let usesChromiumShell = (plan) => plan.name === 'chromium' && plan.headless && !plan.path;
+
 export function browserChannel(name) {
   return { chrome: 'chrome', edge: 'msedge' }[name];
 }

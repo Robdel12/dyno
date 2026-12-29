@@ -308,6 +308,90 @@ describe('Native confirmation', () => {
   },
 );
 
+test('a trusted drag resizes a sidebar beyond the handle and releases pointer capture', managedOptions, async t => {
+  let fixture = await project(t, {
+    config,
+    source: `
+describe('Sidebar resizing', () => {
+  test('rejects invalid coordinates before pressing the mouse', async ({ app, I }) => {
+    await app.goto('/splitter');
+    let start = { x: 20, y: 10 };
+    for (let [from, to, message] of [
+      [start, { x: NaN, y: 10 }, /finite/],
+      [{ x: 10, y: -1 }, start, /nonnegative/],
+      [start, start, /different/],
+      [{ x: 800, y: 10 }, start, /inside the app viewport/],
+      [start, { x: 20, y: 600 }, /inside the app viewport/],
+    ]) {
+      let error;
+      try { await app.native.drag(from, to); } catch (failure) { error = failure; }
+      if (!message.test(error?.message)) throw new Error('Expected ' + message + ', got ' + error);
+    }
+    await I.find('$(output)').text('Ready');
+  });
+  test('persists the new width after the pointer leaves the handle', async ({ app, I }) => {
+    await app.goto('/splitter');
+    let handle = await I.find('Resize sidebar');
+    let { left, top, width, height } = handle.getBoundingClientRect();
+    let from = { x: left + width / 2, y: top + height / 2 };
+    await app.native.drag(from, { x: from.x + 240, y: from.y });
+    await I.find('$(output)').text('Sidebar width: 400');
+    await app.native.move({ x: 420, y: 100 });
+    await I.find('$(aside)').property('clientWidth', 400);
+  });
+});`,
+  });
+  passed(await fixture.run().completion, 2);
+});
+
+test('a drag interrupted by an app failure leaves the mouse released for the next test', managedOptions, async t => {
+  let fixture = await project(t, {
+    config,
+    source: `
+describe('Interrupted drag', () => {
+  test('fails in the sidebar pointer handler', async ({ app }) => {
+    await app.goto('/splitter?interrupt');
+    await app.native.drag({ x: 20, y: 10 }, { x: 240, y: 10 });
+  });
+  test('starts with no mouse buttons held', async ({ app, I }) => {
+    await app.goto('/splitter');
+    let moved = new Promise(resolve =>
+      app.window.addEventListener('pointermove', event => resolve(event.buttons), { once: true }));
+    await app.native.move({ x: 400, y: 120 });
+    await I.assert((await moved) === 0, 'The previous drag left a mouse button held');
+  });
+});`,
+  });
+  let result = await fixture.run().completion;
+  let tests = result.events.filter(event => event.type === 'test');
+  assert.deepEqual(tests.map(test => test.status), ['failed', 'passed'], result.stderr + result.stdout);
+  assert.match(tests[0].error.message, /Sidebar failed during drag/);
+});
+
+test('accepting a form confirmation can finish while the destination is loading', managedOptions, async t => {
+  let fixture = await project(t, {
+    config,
+    source: `
+describe('Form submission', () => {
+  test('confirms navigation', async ({ app, I }) => {
+    await app.goto('/');
+    try {
+      let value = await app.native.withDialog({ action: 'accept', message: 'Leave this page?' }, async () => {
+        await I.click('Confirm navigation');
+        await app.request('/api/arrival');
+        return 'accepted';
+      });
+      await I.assert(() => value === 'accepted');
+    } finally {
+      await app.request('/api/arrival', { method: 'POST' });
+    }
+    await I.find('$(h1)').text('Confirmed');
+  });
+});`,
+  });
+  passed(await fixture.run().completion, 1);
+});
+
 test(
   'unfinished dialog work fails and releases queued native input before the next test',
   managedOptions,
@@ -365,7 +449,7 @@ test('URL-only custom interactors save and scroll without managed capabilities',
   let fixture = await project(t, {
     config: { ...config, viewport: undefined },
     source: `
-import { defineInteractor } from 'dyno';
+import { defineInteractor } from '@dyno-test/dyno';
 let Contact = defineInteractor({actions: {
   *save(name) {
     yield this.find('Name').then.type(name, {replace:true});
@@ -399,7 +483,7 @@ test('local Interactor actions compose in a fractional browser context', managed
   let fixture = await project(t, {
     config: { ...config, viewport: { width: 803, height: 601 }, browser: { ...config.browser, hasTouch: true, deviceScaleFactor: 1.25, userAgent: 'Dyno mobile acceptance' } },
     source: `
-import { defineInteractor } from 'dyno';
+import { defineInteractor } from '@dyno-test/dyno';
 let Contact = defineInteractor({actions: {
   *save(name) {
     yield this.find('Name').then.type(name, {replace:true});

@@ -54,6 +54,11 @@ if (process.env.DYNO_TEST_REPORT_DIR) {
 console.log(`[tests] ${suite}: ${files.length} file(s)`);
 let ports = await mkdtemp(join(tmpdir(), 'dyno-test-ports-'));
 try {
+  // Manual browser tests launch Firefox directly, outside the managed pool.
+  if (browser === 'firefox' && process.platform === 'darwin' && !environment.MOZ_APP_DATA) {
+    environment.MOZ_APP_DATA = join(ports, 'firefox');
+    await mkdir(environment.MOZ_APP_DATA);
+  }
   let child = spawn(process.execPath, [...args, ...files], {
     cwd: root, env: { ...environment, DYNO_TEST_PORT_DIR: ports }, stdio: 'inherit'
   });

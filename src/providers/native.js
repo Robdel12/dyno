@@ -1,4 +1,4 @@
-import { normalizeNative } from '../native.js';
+import { finishesDialog, normalizeNative } from '../native.js';
 
 let sameExecution = (left, right) =>
   left && right && left.runId === right.runId && left.executionId === right.executionId;
@@ -200,6 +200,24 @@ export function createNative({ context, page, capabilities, close, raise }) {
       case 'pointer':
         await page.mouse.move(input.x, input.y);
         break;
+      case 'drag':
+        await page.mouse.move(input.x, input.y);
+        await check(request);
+        assertActive(request);
+        try {
+          await page.mouse.down();
+          await check(request);
+          assertActive(request);
+          await page.mouse.move(input.toX, input.toY);
+        } finally {
+          try {
+            await page.mouse.up();
+          } catch (error) {
+            await close();
+            throw new Error('Could not release the mouse button after dragging. The browser context was closed.', { cause: error });
+          }
+        }
+        break;
       case 'color-scheme':
         if (!changed.has('color-scheme')) {
           originalColorScheme = await page.evaluate(() =>
@@ -323,6 +341,8 @@ export function createNative({ context, page, capabilities, close, raise }) {
         assertActive(request);
         activeRequests.set(key, new AbortController());
         let binding = request?.context;
+        let input = normalizeNative(request.input, capabilities, binding);
+        let finishingDialog = finishesDialog(input.kind);
         if (
           typeof request?.requestId !== 'string' ||
           !request.requestId ||
@@ -330,8 +350,7 @@ export function createNative({ context, page, capabilities, close, raise }) {
           !request.runId ||
           typeof binding?.executionId !== 'string' ||
           !binding.executionId ||
-          typeof binding?.documentId !== 'string' ||
-          !binding.documentId ||
+          (!finishingDialog && (typeof binding.documentId !== 'string' || !binding.documentId)) ||
           !Number.isInteger(binding.revision) ||
           binding.revision < 0 ||
           ![binding.width, binding.height].every(
@@ -339,14 +358,15 @@ export function createNative({ context, page, capabilities, close, raise }) {
           )
         )
           throw new Error('Native input needs the current run, execution, document, and viewport.');
-        let input = normalizeNative(request.input, capabilities);
-        if (input.kind === 'pointer' && (input.x >= binding.width || input.y >= binding.height))
-          throw new Error('Native pointer coordinates must be inside the app viewport.');
         request = { ...request, input };
-        if (['key', 'pointer'].includes(input.kind)) await raise();
+        let next = { runId: request.runId, executionId: binding.executionId };
+        if (finishingDialog) {
+          if (!sameExecution(owner, next)) throw new Error('The dialog belongs to another test execution.');
+          return await dispatch(request);
+        }
+        if (['key', 'pointer', 'drag'].includes(input.kind)) await raise();
         await check(request);
         assertActive(request);
-        let next = { runId: request.runId, executionId: request.context.executionId };
         if (owner && !sameExecution(owner, next)) {
           await reset();
           await check(request);

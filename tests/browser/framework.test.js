@@ -235,7 +235,7 @@ test('original workflow', () => {});
       let first = await capture();
       await writeFile(
         join(fixture.directory, 'tests/browser/workflow.test.js'),
-        `import { describe, test } from 'dyno'; describe('Workflow', () => {
+        `import { describe, test } from '@dyno-test/dyno'; describe('Workflow', () => {
 test('edited workflow', () => {});
 });`,
       );

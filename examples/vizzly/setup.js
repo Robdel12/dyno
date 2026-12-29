@@ -11,10 +11,12 @@ let exec = promisify(execFile);
 export default async function setup({ config, signal, onCleanup }) {
   let root = config.webServer.cwd;
   await access(join(root, 'dist/index.html'));
+  let { testJwtEnvironment } = await import(pathToFileURL(join(root, 'tests/helpers/test-jwt.js')).href);
   let directory = await mkdtemp(join(tmpdir(), 'dyno-vizzly-'));
   let project = `dyno-vizzly-${randomUUID().slice(0, 8)}`;
   let file = join(directory, 'compose.json');
-  let environment = { ...process.env, NODE_ENV: 'test', E2E_TEST: 'true',
+  let environment = { ...process.env, ...testJwtEnvironment, NODE_ENV: 'test', E2E_TEST: 'true',
+    DB_NAME: 'vizzly_test_db', DYNO_ARTIFACTS_DIR: config.artifactsDir,
     DYNO_FIXTURE_TOKEN: randomUUID(), DYNO_URL: `http://127.0.0.1:${config.port}`,
     DOTENV_CONFIG_PATH: join(root, '.env.test') };
   let compose = (...args) => exec('docker', ['compose', '-p', project, '-f', file, ...args], { env: environment, signal: args[0] === 'down' ? undefined : signal, timeout: 120000, maxBuffer: 2_000_000 });

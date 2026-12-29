@@ -5,7 +5,7 @@
  *
  * @example
  * ```js
- * import { describe, test } from 'dyno';
+ * import { describe, test } from '@dyno-test/dyno';
  *
  * describe('Contacts', () => {
  *   test('saves a contact', async ({ app, I }) => {
@@ -67,7 +67,7 @@
  * Give each group of workflows a name with `describe`. Keep its setup and cleanup there too:
  *
  * ```js
- * import { describe, test, beforeEach } from 'dyno';
+ * import { describe, test, beforeEach } from '@dyno-test/dyno';
  *
  * describe('Authentication', () => {
  *   beforeEach(async ({ app }) => {

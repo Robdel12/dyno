@@ -84,7 +84,7 @@ export function startProcess(command, { cwd, env, output = () => {}, shell = tru
 
 async function reachable(url, signal) {
   try {
-    let response = await fetch(url, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.any([AbortSignal.timeout(1000), ...(signal ? [signal] : [])]) });
+    let response = await fetch(url, { method: 'HEAD', redirect: 'manual', signal });
     await response.body?.cancel();
     return Object.freeze(Object.fromEntries(response.headers));
   } catch { return false; }
@@ -92,7 +92,10 @@ async function reachable(url, signal) {
 
 export async function startWebServer(config, { output = () => {}, onReady = () => {}, signal, onStart } = {}) {
   signal?.throwIfAborted();
-  let existing = await reachable(config.url, signal);
+  // Keep the preflight short. Once we own the server, its first request may
+  // compile the app and needs the rest of the configured startup deadline.
+  let preflight = AbortSignal.timeout(1000);
+  let existing = await reachable(config.url, signal ? AbortSignal.any([preflight, signal]) : preflight);
   if (existing) {
     if (!config.reuseExistingServer) throw new Error(`App server already running at ${config.url}. Set webServer.reuseExistingServer to true to use it.`);
     signal?.throwIfAborted();

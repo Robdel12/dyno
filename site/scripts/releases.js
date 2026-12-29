@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fingerprint, unpack } from './archive.js';
+import metadata from '../../package.json' with { type: 'json' };
 
 let exec = promisify(execFile);
 let gh = async (...args) => (await exec('gh', args, { maxBuffer: 10 * 1024 * 1024 })).stdout;
@@ -22,7 +23,8 @@ if (command === 'download') {
   }
 } else {
   let release = JSON.parse(await gh('release', 'view', tag, '--json', 'assets'));
-  for (let name of [`dyno-${tag.slice(1)}.tgz`, `dyno-docs-${tag}.tar.gz`]) {
+  let packageName = metadata.name.replace(/^@/, '').replace('/', '-');
+  for (let name of [`${packageName}-${tag.slice(1)}.tgz`, `dyno-docs-${tag}.tar.gz`]) {
     if (!release.assets.some(asset => asset.name === name)) {
       await gh('release', 'upload', tag, join(directory, name));
       continue;

@@ -12,7 +12,7 @@ Every command shares cancellation, including browser installation. Shutdown canc
 
 ## Interactor
 
-Dyno ships the pinned Interactor source and generated types in `vendor/interactor`, with its MIT license and upstream commit. Apps don't need a Git subdependency or an Interactor build step. To refresh the snapshot, update the revision in `scripts/vendor-interactor.js` and run `npm run vendor:interactor`. Keep upstream code unchanged; Dyno's extensions stay in `src/browser/interactor.js`.
+Dyno ships the pinned Interactor source and generated types in `vendor/interactor`, with its MIT license and upstream commit. Apps don't need a Git subdependency or an Interactor build step. To refresh the snapshot, update the revision in `scripts/vendor-interactor.js` and run `npm run vendor:interactor`. The generator adds `.js` to two imports for Node's ES module loader. Keep Dyno's extensions in `src/browser/interactor.js`.
 
 The exported `Interactor` and each test's `I` use the same app-aware class. Its public Interactor extension points supply app-realm events/files, form replacement, rendered assertions, and dynamic scopes. Scopes create independent contexts with the same assertion settings and signal; they resolve their roots again after navigation. Interactor.js still owns selectors, chaining, retries, and stability checks. Apps keep domain page objects and fixture I/O.
 
@@ -131,7 +131,7 @@ Normal completion, browser replacement and shutdown share terminal cleanup and p
 
 ## Application coverage
 
-Apps enable Istanbul instrumentation in their own build. The optional `dyno/coverage` helper instruments compiled modules; Dyno does not transform application JavaScript in the gateway. A build-produced zero-hit baseline includes modules that never load. Without that baseline, reports describe loaded files only.
+Apps enable Istanbul instrumentation in their own build. The optional `@dyno-test/dyno/coverage` helper instruments compiled modules; Dyno does not transform application JavaScript in the gateway. A build-produced zero-hit baseline includes modules that never load. Without that baseline, reports describe loaded files only.
 
 The app bridge sends cumulative counters to the persistent companion synchronously. The companion checks the source window before navigation, then copies the counters in a message task after app `pagehide` handlers finish. It drops the old document reference before uploading through a separate authenticated endpoint. Uploads must be acknowledged before an execution is released or the run completes. New snapshots replace earlier counters from the same document; independent documents and workers add their hits once. Released executions merge into one aggregate.
 
@@ -147,7 +147,7 @@ CLI lifecycle intervals use a separate session clock. Each report saves a runnin
 
 ## Native browser operations
 
-Interactor owns clicks, typing, app keyboard handlers, and scrolling through local actions. The managed input surface is limited to real keys for browser defaults and pointer movement for CSS hover. Permissions, media, offline transport, and virtual authenticators use the same runtime message, controller queue, authenticated gateway, and owned worker. Interactor resolves DOM targets locally. No exposed SDK binding, driver selector, or generic evaluation API enters the app.
+Interactor owns clicks, typing, app keyboard handlers, and scrolling through local actions. Managed input handles real keys for browser defaults, pointer movement for CSS hover, and mouse drags for controls that capture the pointer. Permissions, media, offline transport, and virtual authenticators use the same runtime message, controller queue, authenticated gateway, and owned worker. Interactor resolves DOM targets locally. No exposed SDK binding, driver selector, or generic evaluation API enters the app.
 
 Requests carry execution and document identity. The worker checks the original page bridge immediately before dispatch. Geometry stays tied to that document; keys may navigate within their execution. Cancellation rejects queued requests and late results, but cannot undo delivered input. The checks detect races rather than making browser input atomic.
 
@@ -183,6 +183,6 @@ The coordinator reserves an assignment, then runs `beforeExecution` without bloc
 
 Stop, rerun, controller loss, and shutdown cancel pending preparation before waiting on run queues. A failed preparation prevents worker reuse. Dyno waits for the callback before releasing resources, so Node work must honor cancellation. The final app can stay open for inspection while project drain stops new backend work. Shutdown retires retained managed documents before closing app and project resources.
 
-The optional `dyno/fixtures` module combines named operations with an app-process controller that accepts explicit worker dependencies. Its HTTP handler and control client share a JSON protocol with size limits, outside the gateway's reserved path. Begin and drain use private control credentials; browser calls get a fresh token for their execution. Reset finishes before the execution opens. Cancellation can't roll back writes, so drain still waits for operations to finish. Failed or cancelled preparation/drain leaves app requests paused. Calls never retry or follow redirects.
+The optional `@dyno-test/dyno/fixtures` module combines named operations with an app-process controller that accepts explicit worker dependencies. Its HTTP handler and control client share a JSON protocol with size limits, outside the gateway's reserved path. Begin and drain use private control credentials; browser calls get a fresh token for their execution. Reset finishes before the execution opens. Cancellation can't roll back writes, so drain still waits for operations to finish. Failed or cancelled preparation/drain leaves app requests paused. Calls never retry or follow redirects.
 
 A framework that parses requests can call the controller directly. Keep its control endpoints reachable while app requests are paused. Your app chooses the database, queues, request holds, and background-work cleanup; no Cricket integration is required.

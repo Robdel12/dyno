@@ -135,6 +135,7 @@ export interface NativeBrowser {
   readonly capabilities: NativeCapabilities;
   press(key: string): Promise<void>;
   move(point: NativePoint): Promise<void>;
+  drag(from: NativePoint, to: NativePoint): Promise<void>;
   setColorScheme(value: 'light' | 'dark' | 'no-preference'): Promise<void>;
   blockExternalRequests(): Promise<void>;
   blockedRequests(): Promise<readonly string[]>;

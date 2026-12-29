@@ -35,7 +35,7 @@ export async function buildSuite(config) {
       sourcemap: 'external',
       outfile: join(config.root, 'suite.js'),
       logLevel: 'silent',
-      alias: { dyno: browserEntry }
+      alias: { '@dyno-test/dyno': browserEntry }
     }),
     build({
       entryPoints: [fileURLToPath(new URL('./browser/bridge.js', import.meta.url))],

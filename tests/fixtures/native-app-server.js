@@ -26,6 +26,7 @@ html{background:white}body{font:16px system-ui;margin:24px}label{display:block;m
 <button id="load">Load status</button><output id="network"></output>
 <div id="hover">Hover target</div><a href="/destination">Open destination</a>
 <div id="motion">Motion preview</div>
+<form action="/confirmed" onsubmit="return confirm('Leave this page?')"><button>Confirm navigation</button></form>
 <div style="height:900px"></div>
 <section id="tall"><div style="background:rgb(180,40,90)"></div><div style="background:rgb(20,160,80)"></div><div style="background:rgb(20,60,140)"></div></section>
 <script>
@@ -71,10 +72,61 @@ document.querySelector('#load').onclick=async()=>{
 };
 </script></body></html>`;
 
+let arriving = Promise.withResolvers();
+let release = Promise.withResolvers();
 let server = createServer(async (request, response) => {
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('Access-Control-Allow-Origin', '*');
   let path = new URL(request.url, 'http://localhost').pathname;
+  if (path === '/splitter') {
+    response.setHeader('Content-Type', 'text/html');
+    response.end(`<!doctype html><html><body style="margin:0">
+      <aside style="width:160px; border-right:10px solid navy">
+        <button>Resize sidebar</button>
+      </aside>
+      <output>Ready</output>
+      <script>
+        let sidebar = document.querySelector('aside');
+        let handle = document.querySelector('button');
+        let status = document.querySelector('output');
+        let origin;
+        handle.onpointerdown = event => {
+          if (!event.isTrusted || event.button !== 0) return;
+          event.preventDefault();
+          handle.setPointerCapture(event.pointerId);
+          if (location.search === '?interrupt') throw new Error('Sidebar failed during drag');
+          origin = event.clientX - sidebar.clientWidth;
+          status.textContent = 'Resizing';
+        };
+        handle.onpointermove = event => {
+          if (event.buttons === 1 && handle.hasPointerCapture(event.pointerId))
+            sidebar.style.width = (event.clientX - origin) + 'px';
+        };
+        handle.onlostpointercapture = () => {
+          status.textContent = 'Sidebar width: ' + sidebar.clientWidth;
+        };
+      </script>
+    </body></html>`);
+    return;
+  }
+  if (path === '/confirmed') {
+    response.setHeader('Content-Type', 'text/html');
+    response.end('<!doctype html><script src="/arrival.js"></script><h1>Confirmed</h1>');
+    return;
+  }
+  if (path === '/arrival.js') {
+    arriving.resolve();
+    await release.promise;
+    response.setHeader('Content-Type', 'text/javascript');
+    response.end('');
+    return;
+  }
+  if (path === '/api/arrival') {
+    if (request.method === 'POST') release.resolve();
+    else await arriving.promise;
+    response.end('OK');
+    return;
+  }
   if (path === '/api/external-url') {
     response.setHeader('Content-Type', 'application/json');
     response.end(JSON.stringify({ url: `http://127.0.0.1:${server.address().port}/api/status` }));

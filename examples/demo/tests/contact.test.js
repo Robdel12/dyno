@@ -1,4 +1,4 @@
-import { describe, test } from 'dyno';
+import { describe, test } from '@dyno-test/dyno';
 
 describe('Contacts', () => {
   test('saves a contact name', async ({ app, I }) => {

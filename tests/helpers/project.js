@@ -146,7 +146,7 @@ export async function project(t, { source = "describe('Workflow', () => { test('
   let { port } = reservation;
   await mkdir(join(directory, 'tests/browser'), { recursive: true });
   await writeFile(join(directory, 'package.json'), '{"type":"module"}');
-  await writeFile(join(directory, 'tests/browser/workflow.test.js'), `import { describe, test, beforeEach, afterEach, Interactor } from 'dyno';\n${source}`);
+  await writeFile(join(directory, 'tests/browser/workflow.test.js'), `import { describe, test, beforeEach, afterEach, Interactor } from '@dyno-test/dyno';\n${source}`);
   let config = {
     testDir: './tests/browser', browser: { name: process.env.DYNO_TEST_BROWSER ?? 'chromium' }, port: 0, ...overrides,
     webServer: { command: [process.execPath, appServer], url: `http://127.0.0.1:${port}`, ready: 'FIXTURE_READY', env: { PORT: String(port) }, ...overrides.webServer, env: {PORT: String(port), ...overrides.webServer?.env} }
