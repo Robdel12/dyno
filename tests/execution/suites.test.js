@@ -51,9 +51,9 @@ describe('Projects', () => {
 
 });`,
     files: {
-      'support.js': `import { beforeEach } from 'dyno'; export function sharedSetup() { beforeEach(({app}) => app.request('/api/lifecycle', {method:'POST', body:'group.before'})); }`,
+      'support.js': `import { beforeEach } from '@dyno-test/dyno'; export function sharedSetup() { beforeEach(({app}) => app.request('/api/lifecycle', {method:'POST', body:'group.before'})); }`,
       'tests/browser/z.test.js': `
-import { describe, test, beforeEach } from 'dyno';
+import { describe, test, beforeEach } from '@dyno-test/dyno';
 describe('Workflow', () => {
 beforeEach(({app})=>app.request('/api/lifecycle',{method:'POST',body:'other.before'}));
 describe('Accounts',()=>{
@@ -158,7 +158,7 @@ describe('Identity',()=>test('keeps its target',({app})=>app.request('/api/lifec
   let original = run.tests[0];
   await writeFile(
     join(fixture.directory, 'tests/browser/workflow.test.js'),
-    `import {describe,test} from 'dyno';describe('Inserted',()=>test('inserted',()=>{throw new Error('Wrong test selected');}));${source}`
+    `import {describe,test} from '@dyno-test/dyno';describe('Inserted',()=>test('inserted',()=>{throw new Error('Wrong test selected');}));${source}`
   );
   let response = await fetch(url + 'control', {
     method: 'POST',

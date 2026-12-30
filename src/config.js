@@ -13,7 +13,7 @@
  * Start with your app's command and URL. Paths are relative to `dyno.config.js`.
  *
  * ```js
- * import { defineConfig } from 'dyno/config';
+ * import { defineConfig } from '@dyno-test/dyno/config';
  *
  * export default defineConfig({
  *   testDir: 'tests/browser',

@@ -1,4 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import { usesChromiumShell } from '../browsers.js';
+
+export function checkChromiumSurface({ width, height }, plan) {
+  let ratio = plan.deviceScaleFactor ?? 1;
+  if (width * height * ratio ** 2 > 64_000_000)
+    throw new Error('Screenshot exceeds 64 million pixels. Use a smaller viewport or pixel ratio.');
+  if (process.platform === 'darwin' && !usesChromiumShell(plan) && height * ratio > 16384)
+    throw new Error('This macOS Chromium provider does not support captures taller than 16384 physical pixels: it may return repeated content. Use Dyno’s default headless Chromium or another managed browser.');
+}
 
 // A real debugger pause preserves queued app callbacks. Disabling scripts drops
 // them; freezing the page instead emits application lifecycle events.
@@ -41,6 +50,9 @@ export function createChromiumCapture({ page, plan, close, emulation }) {
       };
       if (clip && (clip.x + clip.width > size.width || clip.y + clip.height > size.height))
         throw new Error('Screenshot element no longer fits in the app document.');
+      // Content can arrive after the test requests a full-page capture.
+      // Check the actual surface before asking Chromium to allocate it.
+      checkChromiumSurface(clip ?? size, plan);
       let result = await send('Page.captureScreenshot', {
         format: 'png',
         clip: { x: 0, y: 0, ...size, ...clip, scale: 1 },
@@ -48,7 +60,7 @@ export function createChromiumCapture({ page, plan, close, emulation }) {
       });
       if (paused?.callFrames[0]?.functionName !== marker)
         throw new Error('Application execution resumed or navigated during screenshot.');
-      return Buffer.from(result.data, 'base64');
+      return { bytes: Buffer.from(result.data, 'base64'), fullSize: size };
     };
     try {
       return await Promise.race([work(), expired.promise]);

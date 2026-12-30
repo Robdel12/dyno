@@ -41,8 +41,14 @@ for (let manager of ['npm', 'pnpm']) {
       false,
     );
     await installArtifact(fixture, join(fixture.directory, pack.filename), manager);
+    await exec(process.execPath, ['--input-type=module', '--eval', `
+      import { describe, test, defineInteractor } from '@dyno-test/dyno';
+      import { defineConfig } from '@dyno-test/dyno/config';
+      import { createFixtureController } from '@dyno-test/dyno/fixtures';
+      import { instrumentCoverage } from '@dyno-test/dyno/coverage';
+    `], { cwd: fixture.directory });
     await rm(join(fixture.directory, 'dyno.config.js'));
-    let bin = join(fixture.directory, 'node_modules/dyno/bin/dyno.js');
+    let bin = join(fixture.directory, 'node_modules/@dyno-test/dyno/bin/dyno.js');
     let { stdout: help } = await exec(process.execPath, [bin, 'run', '--help', '--json'], {
       cwd: fixture.directory,
       timeout: 5000,
@@ -54,13 +60,13 @@ for (let manager of ['npm', 'pnpm']) {
     await exec(process.execPath, [bin, 'init'], { cwd: fixture.directory, timeout: 5000 });
     await writeFile(
       join(fixture.directory, 'tests/browser/home.test.js'),
-      `import { describe, test } from 'dyno'; describe('Workflow', () => {
+      `import { describe, test } from '@dyno-test/dyno'; describe('Workflow', () => {
   test('installed package opens the app', async ({app,I}) => { await app.goto('/'); await I.find('Fixture app').visible(); await app.screenshot('installed app'); });
   });`,
     );
     await writeFile(
       join(fixture.directory, 'dyno.config.js'),
-      `import {defineConfig} from 'dyno/config'; export default defineConfig({port:0, browser:{name:${JSON.stringify(process.env.DYNO_TEST_BROWSER ?? 'chromium')}}, webServer:{command:[${JSON.stringify(process.execPath)},${JSON.stringify(join(repository, 'tests/fixtures/app-server.js'))}],url:'http://127.0.0.1:${fixture.port}',env:{PORT:'${fixture.port}'}}});`,
+      `import {defineConfig} from '@dyno-test/dyno/config'; export default defineConfig({port:0, browser:{name:${JSON.stringify(process.env.DYNO_TEST_BROWSER ?? 'chromium')}}, webServer:{command:[${JSON.stringify(process.execPath)},${JSON.stringify(join(repository, 'tests/fixtures/app-server.js'))}],url:'http://127.0.0.1:${fixture.port}',env:{PORT:'${fixture.port}'}}});`,
     );
     let { stdout, stderr } = await exec(process.execPath, [bin, '--json'], {
       cwd: fixture.directory,
@@ -77,7 +83,7 @@ for (let manager of ['npm', 'pnpm']) {
       stdout,
     );
     let installed = JSON.parse(
-      await readFile(join(fixture.directory, 'node_modules/dyno/package.json'), 'utf8'),
+      await readFile(join(fixture.directory, 'node_modules/@dyno-test/dyno/package.json'), 'utf8'),
     );
     assert.ok(installed.dependencies['playwright-core']);
     assert.equal(installed.dependencies.astro, undefined);
@@ -111,17 +117,17 @@ test('a developer can install the checkout, initialize a project, and run its fi
   await exec(bin, ['init'], { cwd: fixture.directory, timeout: 5000 });
   assert.match(
     await readFile(join(fixture.directory, 'tests/browser/home.test.js'), 'utf8'),
-    /from 'dyno'/,
+    /from '@dyno-test\/dyno'/,
   );
   await writeFile(
     join(fixture.directory, 'tests/browser/home.test.js'),
-    `import { describe,  test  } from 'dyno'; describe('Workflow', () => {
+    `import { describe,  test  } from '@dyno-test/dyno'; describe('Workflow', () => {
 test('my first test', async ({ app, I }) => { await app.goto('/'); await I.find('Fixture app').visible(); });
 });`,
   );
   await writeFile(
     join(fixture.directory, 'dyno.config.js'),
-    `import { defineConfig } from 'dyno/config'; export default defineConfig({ port: 0, browser: {name: ${JSON.stringify(process.env.DYNO_TEST_BROWSER ?? 'chromium')}}, webServer: { command: [${JSON.stringify(process.execPath)}, ${JSON.stringify(join(repository, 'tests/fixtures/app-server.js'))}], url: 'http://127.0.0.1:${fixture.port}', env: {PORT: '${fixture.port}'} } });`,
+    `import { defineConfig } from '@dyno-test/dyno/config'; export default defineConfig({ port: 0, browser: {name: ${JSON.stringify(process.env.DYNO_TEST_BROWSER ?? 'chromium')}}, webServer: { command: [${JSON.stringify(process.execPath)}, ${JSON.stringify(join(repository, 'tests/fixtures/app-server.js'))}], url: 'http://127.0.0.1:${fixture.port}', env: {PORT: '${fixture.port}'} } });`,
   );
   let { stdout, stderr } = await exec(bin, ['--json'], { cwd: fixture.directory, timeout: 70000 });
   let events = stdout
@@ -149,14 +155,14 @@ test('an installed consumer typechecks suites, app APIs, config, fixtures, and i
   await writeFile(
     join(fixture.directory, 'consumer.ts'),
     `
-  import {test,describe,beforeEach,afterEach,Interactor,defineInteractor,type InteractorContext} from 'dyno';
-  import {defineConfig} from 'dyno/config';
-  import {instrumentCoverage} from 'dyno/coverage';
+  import {test,describe,beforeEach,afterEach,Interactor,defineInteractor,type InteractorContext} from '@dyno-test/dyno';
+  import {defineConfig} from '@dyno-test/dyno/config';
+  import {instrumentCoverage} from '@dyno-test/dyno/coverage';
   let compiled = instrumentCoverage({code:'globalThis.answer = 42;',filename:'/project/app.js'});
   let truthiness: readonly number[] | undefined = compiled.coverage.bT?.['0'];
   // @ts-expect-error coverage counters are read-only
   compiled.coverage.bT?.['0']?.push(1);
-  declare module 'dyno' {interface Fixtures {contactId:string}}
+  declare module '@dyno-test/dyno' {interface Fixtures {contactId:string}}
   defineConfig({cleanupTimeout:1000,webServer:{url:'http://localhost:3000',command:['npm','run','dev']},browser:{name:'webkit',locale:'en-US',timezoneId:'UTC'}});
   // @ts-expect-error browser management has one Playwright backend
   defineConfig({webServer:{url:'http://localhost:3000'},browser:{provider:'unknown'}});
@@ -267,7 +273,7 @@ beforeEach(({app})=>app.request('/api/reset',{method:'POST'}));
   );
   await writeFile(
     join(fixture.directory, 'config-only.ts'),
-    `import {defineConfig} from 'dyno/config'; export default defineConfig({webServer:{url:'http://localhost:3000'},reportDir:'reports'});`,
+    `import {defineConfig} from '@dyno-test/dyno/config'; export default defineConfig({webServer:{url:'http://localhost:3000'},reportDir:'reports'});`,
   );
   await writeFile(
     join(fixture.directory, 'config-check.json'),
@@ -294,8 +300,8 @@ beforeEach(({app})=>app.request('/api/reset',{method:'POST'}));
   );
   await writeFile(join(fixture.directory, 'fixture-node.ts'), `
 import { createServer } from 'node:http';
-import { createFixtureController, createFixtureHttpHandler, connectFixtureControl, defineFixtureOperations, type JsonValue } from 'dyno/fixtures';
-import type { ProjectContext, ProjectWorkerContext, ProjectWorker } from 'dyno/config';
+import { createFixtureController, createFixtureHttpHandler, connectFixtureControl, defineFixtureOperations, type JsonValue } from '@dyno-test/dyno/fixtures';
+import type { ProjectContext, ProjectWorkerContext, ProjectWorker } from '@dyno-test/dyno/config';
 let context = { names: [] as string[] };
 let operations = defineFixtureOperations({ 'seed.user': (ctx: typeof context, input: JsonValue) => {let name=String(input);ctx.names.push(name);return {name};} });
 let controller = createFixtureController({ workerId:'0', context, operations,

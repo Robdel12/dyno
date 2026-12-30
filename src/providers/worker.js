@@ -42,7 +42,10 @@ async function perform(request) {
   else if (method === 'reveal') await session.reveal();
   else if (method === 'retire') await session.retire(input.url);
   else if (method === 'resize') await session.resize(input);
-  else if (method === 'capture') return (await session.capture(input)).toString('base64');
+  else if (method === 'capture') {
+    let { bytes, fullSize } = await session.capture(input);
+    return { bytes: bytes.toString('base64'), fullSize };
+  }
   else if (method === 'native') return session.native(input);
   else if (method === 'resetNative') await session.resetNative(input);
   else if (method === 'dispose') await session.stop();

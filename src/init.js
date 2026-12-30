@@ -4,10 +4,10 @@
  *
  * ## Install Dyno
  *
- * You'll need Node 24+. Install from GitHub for now, then download Chromium once:
+ * You'll need Node 24+. The package is `@dyno-test/dyno` and the command is `dyno`. For unreleased changes, including builds before the first npm release, use `npm install --save-dev github:Robdel12/dyno` in place of the first command.
  *
  * ```sh
- * npm install --save-dev github:Robdel12/dyno
+ * npm install --save-dev @dyno-test/dyno
  * npx dyno init
  * npx dyno install
  * ```
@@ -36,7 +36,7 @@
  * Replace the example test in `tests/browser`:
  *
  * ```js
- * import { describe, test } from 'dyno';
+ * import { describe, test } from '@dyno-test/dyno';
  *
  * describe('Contacts', () => {
  *   test('saves a contact', async ({ app, I }) => {
@@ -80,7 +80,7 @@ let scaffold = Object.freeze([
   }),
   Object.freeze({
     path: 'tests/browser/home.test.js',
-    contents: `import { describe, test } from 'dyno';
+    contents: `import { describe, test } from '@dyno-test/dyno';
 
 describe('Application', () => {
   test('opens the application', async ({ app, I }) => {

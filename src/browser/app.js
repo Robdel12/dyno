@@ -178,9 +178,9 @@ import { fixtureOperationName, snapshotJson, readFixtureResponse, fixtureRequest
  * To type values from Node setup, extend `Fixtures` in your project:
  *
  * ```ts
- * import 'dyno';
+ * import '@dyno-test/dyno';
  *
- * declare module 'dyno' {
+ * declare module '@dyno-test/dyno' {
  *   interface Fixtures { contactId: string }
  * }
  * ```

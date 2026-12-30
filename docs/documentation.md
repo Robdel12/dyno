@@ -24,7 +24,7 @@ After editing source comments, run `npm --prefix site run generate -- --write-ma
 
 Next uses the current checkout. For a release, start from a clean tree with a tag such as `v0.1.0` matching `package.json`. Release docs keep that version's HTML, assets, search index, and commit metadata. We don't rebuild old versions with today's generator.
 
-Publishing a GitHub release triggers the Release documentation workflow. It attaches a package tarball and `dyno-docs-<tag>.tar.gz`; existing assets are never overwritten. Cut a new version to fix released docs. This doesn't publish to npm—Dyno is still marked private.
+Publishing a GitHub release triggers the Release documentation workflow. It attaches the npm tarball and `dyno-docs-<tag>.tar.gz`. Existing assets are never overwritten. Cut a new version to fix released docs. Publishing to npm is a separate step.
 
 The Docs workflow builds Next on main and assembles the site after release uploads. It downloads published release archives and preserves their version directories. Keep those assets when tidying releases, and don't use the reserved filename for other files.
 

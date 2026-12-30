@@ -1,7 +1,7 @@
 import { browserChannel, chromiumFamily } from '../browsers.js';
 import { nativeCapabilities } from '../native.js';
 import { createNative } from './native.js';
-import { createChromiumCapture } from './chromium-capture.js';
+import { checkChromiumSurface, createChromiumCapture } from './chromium-capture.js';
 import { createEmulation } from './chromium-emulation.js';
 
 // A context that fails to become a worker window is closed, not left open.
@@ -172,9 +172,10 @@ export async function open(browser, plan, viewport, onExit, onDiagnostic = () =>
         let viewport = { width: size.width, height: size.height };
         await Promise.all([page, ...liveCompanions()].map((target) => emulation?.apply(target, viewport)));
       },
-      capture: ({ fullPage = false, clip } = {}) => {
+      capture: async ({ fullPage = false, clip } = {}) => {
         if (chromiumCapture && (fullPage || clip)) return chromiumCapture.capture({ clip });
-        return page.screenshot({
+        if (chromiumCapture) checkChromiumSurface(page.viewportSize(), plan);
+        let bytes = await page.screenshot({
           type: 'png',
           animations: 'allow',
           caret: 'initial',
@@ -183,6 +184,7 @@ export async function open(browser, plan, viewport, onExit, onDiagnostic = () =>
           ...(clip ? { clip } : {}),
           timeout: 15000,
         });
+        return { bytes };
       },
       native: native.native,
       cancelNative: native.cancelNative,

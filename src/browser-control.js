@@ -3,7 +3,7 @@ import { mkdir, writeFile, rename, rm, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { validViewport } from './browser/viewport.js';
-import { nativeCapabilities, normalizeNative } from './native.js';
+import { finishesDialog, nativeCapabilities, normalizeNative } from './native.js';
 import { createObserver } from './observer.js';
 
 let problem = (status, message) => Object.assign(new Error(message), { status });
@@ -78,7 +78,7 @@ function screenshotOptions(input = {}) {
   });
 }
 
-function appImage(bytes, metrics, options) {
+function appImage({ bytes, fullSize }, metrics, options) {
   if (
     bytes.length > 50_000_000 ||
     bytes.length < 24 ||
@@ -94,11 +94,13 @@ function appImage(bytes, metrics, options) {
       'Screenshot exceeds 64 million pixels. Use a smaller viewport or pixel ratio.',
     );
   let pixelRatio = metrics.pixelRatio;
-  let expected =
-    options.clip ??
-    (options.fullPage
-      ? { width: metrics.fullWidth, height: metrics.fullHeight }
-      : { width: metrics.hostWidth, height: metrics.hostHeight });
+  // Masks and clips use coordinates measured in the browser before capture.
+  // Only a plain full-page image can use the layout measured at capture time.
+  let expected = options.clip ?? { width: metrics.hostWidth, height: metrics.hostHeight };
+  if (options.fullPage && !options.clip)
+    expected = fullSize && !options.mask.length
+      ? fullSize
+      : { width: metrics.fullWidth, height: metrics.fullHeight };
   if (
     Math.abs(width - Math.round(expected.width * pixelRatio)) > 1 ||
     Math.abs(height - Math.round(expected.height * pixelRatio)) > 1
@@ -222,7 +224,7 @@ export function createBrowserControl({ artifactsDir, workerId = '0', onReplaced 
   let invalidate = (runId, endingRun = false, reason) => {
     contexts.delete(runId);
     for (let request of nativeRequests.values())
-      if (request.runId === runId && (endingRun || request.kind !== 'key'))
+      if (request.runId === runId && (endingRun || (request.kind !== 'key' && !finishesDialog(request.kind))))
         request.controller.abort(problem(409, 'The native input context ended.'));
     for (let record of records.values()) {
       if (record.runId !== runId || record.status === 'accepted') continue;
@@ -584,8 +586,14 @@ export function createBrowserControl({ artifactsDir, workerId = '0', onReplaced 
         let native = normalizeNative(
           input.input,
           connection.owned ? session.capabilities.native : nativeCapabilities(),
+          contexts.get(input.runId),
         );
-        if (!sameContext(contexts.get(input.runId), input.context) || !input.context?.documentId)
+        let finishingDialog = finishesDialog(native.kind);
+        if (finishingDialog) {
+          let id = input.context?.executionId;
+          if (!id || contexts.get(input.runId)?.executionId !== id || nativeExecutions.get(input.runId)?.executionId !== id)
+            throw problem(409, 'The dialog belongs to another test execution.');
+        } else if (!sameContext(contexts.get(input.runId), input.context) || !input.context?.documentId)
           throw problem(409, 'The native input document or viewport is stale.');
         if (typeof input.requestId !== 'string' || !input.requestId || input.requestId.length > 200)
           throw problem(400, 'Native input needs a unique request ID.');
@@ -620,7 +628,7 @@ export function createBrowserControl({ artifactsDir, workerId = '0', onReplaced 
         if (
           canceled.has(canceledKey) ||
           current?.executionId !== input.context.executionId ||
-          (native.kind !== 'key' && !sameContext(current, input.context))
+          (!finishingDialog && native.kind !== 'key' && !sameContext(current, input.context))
         )
           throw problem(409, 'Native input finished after its test document ended.');
         send(result);
@@ -729,11 +737,8 @@ export function createBrowserControl({ artifactsDir, workerId = '0', onReplaced 
       records.set(id, record);
       let work = (async () => {
         try {
-          let image = appImage(
-            await session.capture({ ...options, pixelHeight: Math.ceil(imageHeight * metrics.pixelRatio) }, record.controller.signal),
-            metrics,
-            options,
-          );
+          let capture = await session.capture(options, record.controller.signal);
+          let image = appImage(capture, metrics, options);
           if (!active(record))
             throw problem(409, 'App navigated or the test stopped before screenshot completed.');
           await mkdir(artifactsDir, { recursive: true });

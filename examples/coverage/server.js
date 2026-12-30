@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { transform } from 'esbuild';
-import { instrumentCoverage } from 'dyno/coverage';
+import { instrumentCoverage } from '@dyno-test/dyno/coverage';
 
 let directory = fileURLToPath(new URL('./', import.meta.url));
 let collecting = process.env.DYNO_COVERAGE === '1';

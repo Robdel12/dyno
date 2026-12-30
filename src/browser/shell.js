@@ -249,7 +249,9 @@ async function operate(current, message) {
     } else if (message.operation === 'native') {
       await contextSync;
       let revision = state.revision;
-      assertCurrent(current, message.documentId, revision, undefined, 'native input');
+      let finishingDialog = ['dialog-result', 'dialog-cancel'].includes(message.input.kind);
+      if (!finishingDialog)
+        assertCurrent(current, message.documentId, revision, undefined, 'native input');
       result = await post(
         'operations',
         {
@@ -261,7 +263,7 @@ async function operate(current, message) {
         signal,
       );
       signal.throwIfAborted();
-      if (message.input.kind !== 'key')
+      if (!finishingDialog && message.input.kind !== 'key')
         assertCurrent(current, message.documentId, revision, undefined, 'native input');
       else if (resource !== current || current.finished)
         throw new Error('Native input finished after its test execution ended.');

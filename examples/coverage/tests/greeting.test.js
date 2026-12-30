@@ -1,4 +1,4 @@
-import { describe, test } from 'dyno';
+import { describe, test } from '@dyno-test/dyno';
 
 describe('Greeting card', () => {
   test('greets a named visitor', async ({ app, I }) => {

@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { transform } from 'esbuild';
-import { instrumentCoverage } from 'dyno/coverage';
+import { instrumentCoverage } from '@dyno-test/dyno/coverage';
 
 export async function serveCoverageApp({ root = process.cwd(), collecting = process.env.DYNO_COVERAGE === '1', port = 0 } = {}) {
   let modules = new Map();

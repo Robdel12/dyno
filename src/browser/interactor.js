@@ -4,7 +4,7 @@
  *
  * ```js
  * // tests/interactors/login.js
- * import { defineInteractor } from 'dyno';
+ * import { defineInteractor } from '@dyno-test/dyno';
  *
  * export let LoginForm = defineInteractor({
  *   actions: {
@@ -245,6 +245,8 @@ function dispatch(
 }
 
 function isDisplayed(element, minimumOpacity = 0) {
+  // Collapsed details can still give hidden descendants nonempty client rects.
+  if (element.checkVisibility?.() === false) return false;
   let window = element.ownerDocument.defaultView;
   let style = window.getComputedStyle(element);
   if (style.display === 'none' || style.visibility !== 'visible') return false;

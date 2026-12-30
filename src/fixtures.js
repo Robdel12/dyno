@@ -343,10 +343,10 @@ export function connectFixtureControl({ url, workerId, token, path = defaultFixt
 
 /**
  * @guide fixtures Named app fixtures
- * Use `app.fixture` to create committed records through your app's real factories, then test them through the UI. Import the Node helpers from `dyno/fixtures`; your app keeps its factories and database connections.
+ * Use `app.fixture` to create committed records through your app's real factories, then test them through the UI. Import the Node helpers from `@dyno-test/dyno/fixtures`; your app keeps its factories and database connections.
  *
  * ```js
- * import { defineFixtureOperations, createFixtureController, createFixtureHttpHandler } from 'dyno/fixtures';
+ * import { defineFixtureOperations, createFixtureController, createFixtureHttpHandler } from '@dyno-test/dyno/fixtures';
  *
  * let controller = createFixtureController({
  *   workerId,
@@ -366,7 +366,7 @@ export function connectFixtureControl({ url, workerId, token, path = defaultFixt
  * Connect the worker's lifecycle callbacks in Node setup:
  *
  * ```js
- * import { connectFixtureControl } from 'dyno/fixtures';
+ * import { connectFixtureControl } from '@dyno-test/dyno/fixtures';
  *
  * let control = connectFixtureControl({ url: appOrigin, workerId, token: privateControlToken });
  * return {

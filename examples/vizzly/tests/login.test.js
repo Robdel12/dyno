@@ -1,4 +1,4 @@
-import { describe, test, beforeEach } from 'dyno';
+import { describe, test, beforeEach } from '@dyno-test/dyno';
 
 describe('Authentication', () => {
   beforeEach(async ({ app }) => {

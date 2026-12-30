@@ -327,6 +327,13 @@ let server = http.createServer(async (request, response) => {
   }
   if (request.url === '/api/value') { response.writeHead(200); response.end('value'); return; }
   if (request.url === '/api/cookie') { response.writeHead(200, { 'Content-Type': 'application/json' }); response.end(JSON.stringify({ cookie: request.headers.cookie ?? '' })); return; }
+  if (request.url === '/referrer' || request.url === '/referrer/details') {
+    let referer = (request.headers.referer ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+    let content = request.url === '/referrer' ? '<a href="/referrer/details">View details</a>' : '<h1>Details</h1>';
+    response.writeHead(200, { 'Content-Type': 'text/html' });
+    response.end(`<!doctype html><body>${content}<output>${referer}</output></body>`);
+    return;
+  }
   if (request.url === '/redirect') { response.writeHead(302, { Location: `http://127.0.0.1:${server.address().port}/other` }); response.end(); return; }
   response.writeHead(200, { 'Content-Type': 'text/html', 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; frame-ancestors 'self'", 'X-Frame-Options': 'SAMEORIGIN' });
   if (request.url === '/startup-error') response.end('<!doctype html><html><head><script>console.error("Startup diagnostic before the exception"); throw new Error("Startup exploded")</script></head><body><h1>Broken app</h1></body></html>');

@@ -54,36 +54,35 @@ test('help, version, and browser discovery work without an app config', {
   }
 });
 
-test('CLI mistakes are structured errors and never partially initialize a project', {
-  timeout: 15000,
-}, async (t) => {
-  let fixture = await project(t);
-  let original = await readFile(join(fixture.directory, 'dyno.config.js'), 'utf8');
-  for (let [args, message] of [
-    [['init', 'extra'], /too many arguments/i],
-    [['init', '--ui'], /unknown option/i],
-    [['--ui', '--manual'], /cannot be used/],
-    [['--port', ''], /--port/],
-    [['--workers', '0'], /between 1 and 32/],
-    [['--workers', '1.5'], /between 1 and 32/],
-    [['--workers', '33'], /between 1 and 32/],
-    [['--repeat', '0'], /positive safe integer/],
-    [['--repeat', '1.5'], /positive safe integer/],
-    [['--repeat', '9007199254740992'], /positive safe integer/],
-    [['--repeat', '2', '--ui'], /cannot be used/],
-    [['--repeat', '2', '--manual'], /cannot be used/],
-    [['--repeat', '2', '--watch'], /cannot be used/],
-    [['--browser', 'netscape'], /Allowed choices/],
-    [['--manual', '--browser', 'firefox'], /cannot be used/],
-    [['--test', '  '], /non-empty/],
-    [['--unknown'], /unknown option/i],
-  ])
+for (let [args, message] of [
+  [['init', 'extra'], /too many arguments/i],
+  [['init', '--ui'], /unknown option/i],
+  [['--ui', '--manual'], /cannot be used/],
+  [['--port', ''], /--port/],
+  [['--workers', '0'], /between 1 and 32/],
+  [['--workers', '1.5'], /between 1 and 32/],
+  [['--workers', '33'], /between 1 and 32/],
+  [['--repeat', '0'], /positive safe integer/],
+  [['--repeat', '1.5'], /positive safe integer/],
+  [['--repeat', '9007199254740992'], /positive safe integer/],
+  [['--repeat', '2', '--ui'], /cannot be used/],
+  [['--repeat', '2', '--manual'], /cannot be used/],
+  [['--repeat', '2', '--watch'], /cannot be used/],
+  [['--browser', 'netscape'], /Allowed choices/],
+  [['--manual', '--browser', 'firefox'], /cannot be used/],
+  [['--test', '  '], /non-empty/],
+  [['--unknown'], /unknown option/i],
+]) {
+  test(`rejects ${JSON.stringify(args)} without changing project files`, { timeout: 15000 }, async t => {
+    let fixture = await project(t);
+    let original = await readFile(join(fixture.directory, 'dyno.config.js'), 'utf8');
     assert.match(await failedCLI(args, fixture.directory), message);
-  assert.equal(await readFile(join(fixture.directory, 'dyno.config.js'), 'utf8'), original);
-  await assert.rejects(readFile(join(fixture.directory, 'tests/browser/home.test.js')), {
-    code: 'ENOENT',
+    assert.equal(await readFile(join(fixture.directory, 'dyno.config.js'), 'utf8'), original);
+    await assert.rejects(readFile(join(fixture.directory, 'tests/browser/home.test.js')), {
+      code: 'ENOENT',
+    });
   });
-});
+}
 
 test('each command explains its own options and examples without loading an app', {
   timeout: 15000,
@@ -203,29 +202,28 @@ test('default execution retains repeated filters and numeric overrides through t
   await assert.rejects(fetch(`http://127.0.0.1:${fixture.port}`));
 });
 
-test('config typos and unsafe profile overrides fail before app startup', {
-  timeout: 15000,
-}, async (t) => {
-  for (let config of [
-    { timeuot: 1000 },
-    { timeout: 2147483648 },
-    { browser: { name: 'netscape' } },
-    { browser: { deviceScaleFactor: 0.99 } },
-    { browser: { deviceScaleFactor: 3.01 } },
-    { browser: { deviceScaleFactor: '2.5' } },
-    { browser: { isMobile: 'true' } },
-    { browser: { hasTouch: 1 } },
-    { browser: { userAgent: '' } },
-    { browser: { userAgent: 'agent\nforged' } },
-    { browser: { userAgent: 'a'.repeat(1001) } },
-    { browser: { name: 'firefox', isMobile: true } },
-    { browser: { locale: 'not_a_locale' } },
-    { browser: { timezoneId: 'Unknown/Nowhere' } },
-    { browser: { provider: 'playwright' } },
-    { browser: { args: ['--user-data-dir=/some/user/profile'] } },
-    { webServer: { reuseExistingServer: 'yes' } },
-    { webServer: { env: { PORT: 12 } } },
-  ]) {
+for (let config of [
+  { timeuot: 1000 },
+  { timeout: 2147483648 },
+  { browser: { name: 'netscape' } },
+  { browser: { deviceScaleFactor: 0.99 } },
+  { browser: { deviceScaleFactor: 3.01 } },
+  { browser: { deviceScaleFactor: '2.5' } },
+  { browser: { isMobile: 'true' } },
+  { browser: { hasTouch: 1 } },
+  { browser: { userAgent: '' } },
+  { browser: { userAgent: 'agent\nforged' } },
+  { browser: { userAgent: 'a'.repeat(1001) } },
+  { browser: { name: 'firefox', isMobile: true } },
+  { browser: { locale: 'not_a_locale' } },
+  { browser: { timezoneId: 'Unknown/Nowhere' } },
+  { browser: { provider: 'playwright' } },
+  { browser: { args: ['--user-data-dir=/some/user/profile'] } },
+  { webServer: { reuseExistingServer: 'yes' } },
+  { webServer: { env: { PORT: 12 } } },
+]) {
+  let label = JSON.stringify(config, (key, value) => typeof value === 'string' && value.length > 100 ? 'oversized' : value);
+  test(`prevents app startup with ${label}`, { timeout: 15000 }, async t => {
     let fixture = await project(t, {
       config: { ...config, webServer: { command: [process.execPath, 'record-start.js'], ...config.webServer } },
       files: { 'record-start.js': "import {writeFile} from 'node:fs/promises'; await writeFile('app-started.txt','started');" },
@@ -238,8 +236,8 @@ test('config typos and unsafe profile overrides fail before app startup', {
     );
     assert.equal(result.events.at(-1).type, 'error');
     await assert.rejects(readFile(join(fixture.directory, 'app-started.txt')), { code: 'ENOENT' });
-  }
-});
+  });
+}
 
 test('config keeps fractional pixel ratios and managed context options immutable', () => {
   let config = normalizeConfig(
@@ -277,6 +275,7 @@ test('native input validates browser-only operations and rejects overlapping DOM
   for (let input of [
     { kind: 'key', key: 'Tab' },
     { kind: 'pointer', x: 8.5, y: 12 },
+    { kind: 'drag', x: 10, y: 15, toX: 250.5, toY: 15 },
     { kind: 'color-scheme', value: 'dark' },
     { kind: 'block-external' },
     { kind: 'blocked-requests' },
@@ -291,6 +290,8 @@ test('native input validates browser-only operations and rejects overlapping DOM
     [{ kind: 'click', x: 1, y: 1 }, chromium],
     [{ kind: 'tap', x: 1, y: 1 }, chromium],
     [{ kind: 'wheel', deltaX: 0, deltaY: 1 }, chromium],
+    [{ kind: 'drag', x: 10, y: 15, toX: 250, toY: 15 }, nativeCapabilities()],
+    [{ kind: 'drag', x: 10, y: 15, toX: 250, toY: 15, button: 'right' }, chromium],
     [{ kind: 'color-scheme', value: 'system' }, chromium],
     [{ kind: 'block-external', enabled: true }, chromium],
   ])
@@ -446,35 +447,38 @@ test('human-readable setup diagnostics distinguish ready, informational, and fai
     assert(stdout.split('\n').some(line => line.startsWith(name + ' ')), stdout);
 });
 
-test('configuration shape errors name the setting before any app resources start', { timeout: 15000 }, async t => {
-  for (let [config, setting] of [
-    [{ random: 'yes' }, 'random'],
-    [{ seed: '' }, 'seed'],
-    [{ forbidOnly: 1 }, 'forbidOnly'],
-    [{ testDir: '' }, 'testDir'],
-    [{ testMatch: '' }, 'testMatch'],
-    [{ setup: '' }, 'setup'],
-    [{ workers: 0 }, 'workers'],
-    [{ host: 'http://localhost' }, 'host'],
-    [{ reportDir: '' }, 'reportDir'],
-    [{ reportImages: 'yes' }, 'reportImages'],
-    [{ artifactsDir: 42 }, 'artifactsDir'],
-    [{ browser: { path: 42 } }, 'browser.path'],
-    [{ browser: { args: '--headless' } }, 'browser.args'],
-    [{ browser: { locale: '' } }, 'browser.locale'],
-    [{ browser: { timezoneId: '' } }, 'browser.timezoneId'],
-    [{ webServer: { url: 'file:///tmp/app' } }, 'webServer.url'],
-    [{ webServer: { url: 'http://localhost:1234/app' } }, 'webServer.url'],
-    [{ webServer: { command: [] } }, 'webServer.command'],
-    [{ webServer: { ready: {} } }, 'webServer.ready'],
-    [{ webServer: { cwd: 42 } }, 'webServer.cwd'],
-  ]) {
+for (let [config, setting] of [
+  [{ random: 'yes' }, 'random'],
+  [{ seed: '' }, 'seed'],
+  [{ forbidOnly: 1 }, 'forbidOnly'],
+  [{ testDir: '' }, 'testDir'],
+  [{ testMatch: '' }, 'testMatch'],
+  [{ setup: '' }, 'setup'],
+  [{ workers: 0 }, 'workers'],
+  [{ host: 'http://localhost' }, 'host'],
+  [{ reportDir: '' }, 'reportDir'],
+  [{ reportImages: 'yes' }, 'reportImages'],
+  [{ artifactsDir: 42 }, 'artifactsDir'],
+  [{ browser: { path: 42 } }, 'browser.path'],
+  [{ browser: { args: '--headless' } }, 'browser.args'],
+  [{ browser: { locale: '' } }, 'browser.locale'],
+  [{ browser: { timezoneId: '' } }, 'browser.timezoneId'],
+  [{ webServer: { url: 'file:///tmp/app' } }, 'webServer.url'],
+  [{ webServer: { url: 'http://localhost:1234/app' } }, 'webServer.url'],
+  [{ webServer: { command: [] } }, 'webServer.command'],
+  [{ webServer: { ready: {} } }, 'webServer.ready'],
+  [{ webServer: { cwd: 42 } }, 'webServer.cwd'],
+]) {
+  test(`rejects invalid ${JSON.stringify(config)} before app startup`, { timeout: 15000 }, async t => {
     let fixture = await project(t, { config });
     let result = await fixture.run().completion;
     assert.equal(result.code, 1, result.stdout + result.stderr);
     assert(result.events.at(-1).message.includes(setting), result.stdout);
     assert.equal(result.events.some(event => event.type === 'ready'), false);
-  }
+  });
+}
+
+test('invalid config modules and oversized seeds fail before app startup', { timeout: 15000 }, async t => {
   let invalidModule = await project(t, { files: { 'dyno.config.js': 'export default null;' } });
   let invalid = await invalidModule.run().completion;
   assert.equal(invalid.code, 1);

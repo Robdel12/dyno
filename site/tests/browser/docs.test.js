@@ -1,4 +1,4 @@
-import { describe, test } from 'dyno';
+import { describe, test } from '@dyno-test/dyno';
 import metadata from '../../../package.json' with { type: 'json' };
 
 let releaseVersion = `v${metadata.version}`;

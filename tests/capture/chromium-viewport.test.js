@@ -28,7 +28,7 @@ test('Chromium capture never exposes its temporary viewport to application handl
     document.querySelector('button').onclick = () => document.querySelector('output').textContent = 'Saved';
   </script>`);
   for (let index = 0; index < 24; index++) {
-    let image = PNG.sync.read(await session.capture({ fullPage: true }));
+    let image = PNG.sync.read((await session.capture({ fullPage: true })).bytes);
     assert.deepEqual([image.width, image.height], [800, 2400]);
     for (let [y, color] of [[300, [180, 40, 90]], [2100, [20, 160, 80]]]) {
       let offset = (y * image.width + 10) * 4;
@@ -53,7 +53,7 @@ test('Chromium capture never exposes its temporary viewport to application handl
   </style><div></div>`);
   let clip = { x: 400, y: 300, width: 400, height: 300 };
   let expected = PNG.sync.read(await page.screenshot({ fullPage: true, clip }));
-  let actual = PNG.sync.read(await session.capture({ clip }));
+  let actual = PNG.sync.read((await session.capture({ clip })).bytes);
   assert.deepEqual(actual.data, expected.data, 'A short-page element capture changed fixed viewport content');
 });
 
@@ -123,7 +123,7 @@ test('Chromium capture retains mobile pixel ratio, orientation, and touch after 
       touch: navigator.maxTouchPoints, orientation: screen.orientation.type,
       screenWidth: screen.width, screenHeight: screen.height,
     }));
-    let image = PNG.sync.read(await session.capture({ fullPage: true }));
+    let image = PNG.sync.read((await session.capture({ fullPage: true })).bytes);
     assert.ok(Math.abs(image.width - viewport.width * 1.5) <= 1);
     assert.equal(image.height, 3600);
     await assert.rejects(session.capture({ clip: { x: 0, y: 0, width: 0, height: 20 } }), /0 width/);

@@ -128,6 +128,8 @@ export async function createGateway(
           });
         for (let [name, value] of Object.entries(documentPolicy)) response.setHeader(name, value);
         response.setHeader('Cache-Control', 'no-store');
+        // Browsers can send the runtime URL (including test IDs) or the blank page to the app.
+        response.setHeader('Referrer-Policy', 'no-referrer');
         let route = url.pathname.slice(prefix.length);
         let send = (type, content, status = 200) => {
           response.writeHead(status, { 'Content-Type': type });

@@ -1,10 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { access } from 'node:fs/promises';
+import { access, mkdtemp, rm } from 'node:fs/promises';
 import { constants } from 'node:fs';
-import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { startProcess } from './process.js';
-import { browserNames, browserEngine, browserChannel, chromiumFamily } from './browsers.js';
+import { browserNames, browserEngine, browserChannel, usesChromiumShell } from './browsers.js';
 import { nativeCapabilities } from './native.js';
 
 export async function resolveSession(browser, { headless = true } = {}) {
@@ -55,13 +56,16 @@ export async function createBrowserPool(plan, { size = 1, signal, onExit = () =>
   let server;
   let channel = browserChannel(plan.name);
   let executable = plan.path ? { executablePath: plan.path } : { channel };
-  let shell = plan.name === 'chromium' && plan.headless && !plan.path;
-  let limitedCaptureHeight = process.platform === 'darwin' &&
-    chromiumFamily(plan.name) && !shell;
   // Checker imaging can leave images out of the frame Chromium copies for a screenshot.
-  let args = shell ? ['--disable-checker-imaging', ...(plan.args ?? [])] : plan.args;
+  let args = usesChromiumShell(plan) ? ['--disable-checker-imaging', ...(plan.args ?? [])] : plan.args;
+  // Firefox launched directly on macOS 27 can fail to find its profile.
+  // Keep its application data with this browser pool (Mozilla bug 2060476).
+  let firefoxData = plan.name === 'firefox' && process.platform === 'darwin' && !process.env.MOZ_APP_DATA
+    ? await mkdtemp(join(tmpdir(), 'dyno-firefox-')) : undefined;
+  let removeData = () => firefoxData && rm(firefoxData, { recursive: true, force: true });
   try { server = await browserEngine(plan.name).launchServer({
     headless: plan.headless,
+    ...(firefoxData ? { env: { ...process.env, MOZ_APP_DATA: firefoxData } } : {}),
     args,
     timeout: 30000,
     handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false,
@@ -74,12 +78,17 @@ export async function createBrowserPool(plan, { size = 1, signal, onExit = () =>
     } : {}),
     ...executable,
   }); } catch (error) {
+    await removeData();
     let help = !plan.path && /executable.*doesn.t exist/i.test(error.message)
       ? ` Install its Playwright build with dyno install --browser ${plan.name}.` : '';
     throw new Error(error.message + help, { cause: error });
   }
+  let close = async () => {
+    try { return await closeBrowser(server); }
+    finally { await removeData(); }
+  };
   if (signal?.aborted) {
-    await closeBrowser(server);
+    await close();
     signal.throwIfAborted();
   }
   let browserPid = server.process()?.pid;
@@ -163,7 +172,7 @@ export async function createBrowserPool(plan, { size = 1, signal, onExit = () =>
       else graceful = false;
     } catch { graceful = false; }
     finally {
-      try { if (!await closeBrowser(server)) graceful = false; }
+      try { if (!await close()) graceful = false; }
       finally { await owned.stop(); }
     }
     return Object.freeze({ graceful });
@@ -213,9 +222,8 @@ export async function createBrowserPool(plan, { size = 1, signal, onExit = () =>
             retire: (url) => call('retire', { url }),
             resize: (size, operationSignal) => call('resize', size, operationSignal),
             capture: async (options, operationSignal) => {
-              if (limitedCaptureHeight && options.pixelHeight > 16384)
-                throw new Error('This macOS Chromium provider does not support captures taller than 16384 physical pixels: it may return repeated content. Use Dyno’s default headless Chromium or another managed browser.');
-              return Buffer.from(await call('capture', options, operationSignal), 'base64');
+              let { bytes, fullSize } = await call('capture', options, operationSignal);
+              return { bytes: Buffer.from(bytes, 'base64'), fullSize };
             },
             native: (input, operationSignal) => call('native', input, operationSignal),
             resetNative: async (input, operationSignal) => {
