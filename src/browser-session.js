@@ -131,8 +131,12 @@ export async function createBrowserPool(plan, { size = 1, signal, onExit = () =>
     let id = randomUUID();
     let request = Promise.withResolvers();
     requests.set(id, request);
+    // A workflow lives until its test deadline. Closing the participant ends
+    // any pending evaluation, including while the primary test is paused.
+    let timeout = ['initialize', 'create', 'open', 'startParticipant'].includes(method) ? 35000
+      : method === 'stop' ? 3000 : method === 'retire' ? 20000 : 15000;
     let deadline = AbortSignal.any([
-      AbortSignal.timeout(['initialize', 'create', 'open'].includes(method) ? 35000 : method === 'stop' ? 3000 : method === 'retire' ? 20000 : 15000),
+      ...(method === 'workflow' ? [] : [AbortSignal.timeout(timeout)]),
       ...(signal && !['stop', 'resetNative', 'dispose', 'retire'].includes(method) ? [signal] : []),
       ...(operationSignal ? [operationSignal] : []),
     ]);
@@ -181,6 +185,59 @@ export async function createBrowserPool(plan, { size = 1, signal, onExit = () =>
     await owned.ready;
     await invoke('initialize', { endpoint: server.wsEndpoint(), name: plan.name });
     signal?.throwIfAborted();
+    async function openTarget(workerId, viewport, participant = false, share) {
+      let identity = Object.freeze(await invoke('create', { plan, viewport, share, participant }, undefined, workerId));
+      if (stopping || disconnected) throw new Error('The browser pool closed during worker creation.');
+      let disposed;
+      let call = async (method, input, operationSignal) => {
+        if (disposed || stopping || disconnected) throw new Error(`Browser worker ${workerId} is closed.`);
+        try { return await invoke(method, input, operationSignal, workerId); }
+        catch (error) {
+          // These operations can change document or viewport state even
+          // after a caller stops waiting. Close before any handoff.
+          if (['open', 'activate', 'resize', 'retire'].includes(method)) {
+            fail(error);
+            await stop();
+          }
+          throw error;
+        }
+      };
+      let worker = Object.freeze({
+        identity,
+        capabilities: Object.freeze({
+          screenshot: true,
+          fullPage: true,
+          hostViewport: true,
+          // Playwright treats its pages as focused, so the app never needs window.focus().
+          emulatedFocus: true,
+          native: nativeCapabilities(plan.name, Boolean(share)),
+        }),
+        targetId: workerId,
+        createParticipant: (id, viewport, share) => openTarget(id, viewport, true, share),
+        startParticipant: (binding) => call('startParticipant', binding),
+        workflow: (job) => call('workflow', job),
+        open: (url) => call('open', { url }),
+        activate: () => call('activate'),
+        reveal: () => call('reveal'),
+        retire: (url) => call('retire', { url }),
+        resize: (size, operationSignal) => call('resize', size, operationSignal),
+        capture: async (options, operationSignal) => {
+          let { bytes, fullSize } = await call('capture', options, operationSignal);
+          return { bytes: Buffer.from(bytes, 'base64'), fullSize };
+        },
+        native: (input, operationSignal) => call('native', input, operationSignal),
+        resetNative: async (input, operationSignal) => {
+          try { await call('resetNative', input, operationSignal); }
+          catch (error) { fail(error); await stop(); throw error; }
+        },
+        stop: () => stopping ?? (disposed ??= (async () => {
+          try { await invoke('dispose', {}, undefined, workerId); }
+          catch (error) { fail(error); await stop(); throw error; }
+        })()),
+        get logs() { return owned.logs; },
+      });
+      return worker;
+    }
     return Object.freeze({
       async createWorker(workerId, { viewport } = {}) {
         if (stopping || disconnected) throw new Error('This browser pool is closed.');
@@ -190,53 +247,7 @@ export async function createBrowserPool(plan, { size = 1, signal, onExit = () =>
         if (workerIds.size >= size) throw new Error(`Browser pool capacity is ${size} workers.`);
         workerIds.add(workerId);
         try {
-          let identity = Object.freeze(await invoke('create', { plan, viewport }, undefined, workerId));
-          if (stopping || disconnected) throw new Error('The browser pool closed during worker creation.');
-          let disposed;
-          let call = async (method, input, operationSignal) => {
-            if (disposed || stopping || disconnected) throw new Error(`Browser worker ${workerId} is closed.`);
-            try { return await invoke(method, input, operationSignal, workerId); }
-            catch (error) {
-              // These operations can change document or viewport state even
-              // after a caller stops waiting. Close before any handoff.
-              if (['open', 'activate', 'resize', 'retire'].includes(method)) {
-                fail(error);
-                await stop();
-              }
-              throw error;
-            }
-          };
-          let worker = Object.freeze({
-            identity,
-            capabilities: Object.freeze({
-              screenshot: true,
-              fullPage: true,
-              hostViewport: true,
-              // Playwright treats its pages as focused, so the app never needs window.focus().
-              emulatedFocus: true,
-              native: nativeCapabilities(plan.name),
-            }),
-            open: (url) => call('open', { url }),
-            activate: () => call('activate'),
-            reveal: () => call('reveal'),
-            retire: (url) => call('retire', { url }),
-            resize: (size, operationSignal) => call('resize', size, operationSignal),
-            capture: async (options, operationSignal) => {
-              let { bytes, fullSize } = await call('capture', options, operationSignal);
-              return { bytes: Buffer.from(bytes, 'base64'), fullSize };
-            },
-            native: (input, operationSignal) => call('native', input, operationSignal),
-            resetNative: async (input, operationSignal) => {
-              try { await call('resetNative', input, operationSignal); }
-              catch (error) { fail(error); await stop(); throw error; }
-            },
-            stop: () => stopping ?? (disposed ??= (async () => {
-              try { await invoke('dispose', {}, undefined, workerId); }
-              catch (error) { fail(error); await stop(); throw error; }
-            })()),
-            get logs() { return owned.logs; },
-          });
-          return worker;
+          return await openTarget(workerId, viewport);
         } catch (error) {
           await stop();
           throw error;

@@ -1,4 +1,52 @@
 /**
+ * Open a named participant in a managed browser. Pass `{ share: true }` for a new tab in the primary session. By default the new session has its own cookies and storage.
+ *
+ * @api TestContext.session
+ */
+
+/**
+ * Register a named function at module scope. It runs in the participant’s browser with its own app, Interactor, and signal. Only the primary test can create participants.
+ *
+ * @api workflow
+ */
+
+/**
+ * A reference returned by `workflow()`. Pass it to a participant’s `run()`.
+ *
+ * @api Workflow
+ */
+
+/**
+ * The registered name used in timing and failure reports.
+ *
+ * @api Workflow.name
+ */
+
+/**
+ * One app window belonging to this test. Its page and session persist between workflows.
+ *
+ * @api Participant
+ */
+
+/**
+ * Run one registered workflow. Await it before starting another in the same window. Inputs and results must be plain JSON, up to 64 KiB in and 1 MiB out. A workflow can also return nothing.
+ *
+ * @api Participant.run
+ */
+
+/**
+ * Open another tab sharing the participant’s cookies and local storage. Each tab has its own document and session storage.
+ *
+ * @api Participant.tab
+ */
+
+/**
+ * Close this window early. Closing an isolated session also closes its tabs. Dyno closes remaining participants at the end of the test.
+ *
+ * @api Participant.close
+ */
+
+/**
  * Navigate, make session requests, capture images and inspect the current app window.
  *
  * @api TestContext.app
@@ -99,3 +147,4 @@
 
 export { Interactor, defineInteractor } from './interactor.js';
 export { describe, test, beforeEach, afterEach } from './registry.js';
+export { workflow } from './participants.js';

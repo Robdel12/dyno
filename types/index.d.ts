@@ -178,7 +178,22 @@ export interface Timings {
   readonly truncated: number;
   readonly entries: readonly TimingEntry[];
 }
+declare const workflowTypes: unique symbol;
+export interface Workflow<Input = void, Output = void> {
+  readonly name: string;
+  readonly [workflowTypes]: (input: Input) => Output;
+}
+export function workflow<Input = void, Output = void>(
+  name: string,
+  run: (context: Omit<TestContext, 'session'>, input: Input) => Output | PromiseLike<Output>
+): Workflow<Input, Output>;
+export interface Participant {
+  run<Input, Output>(action: Workflow<Input, Output>, ...args: [Input] extends [void] ? [] : [input: Input]): Promise<Output>;
+  tab(name: string): Promise<Participant>;
+  close(): Promise<void>;
+}
 export interface TestContext {
+  readonly session: (name: string, options?: { share?: boolean }) => Promise<Participant>;
   readonly app: Application;
   readonly I: Interactor;
   readonly fixtures: Fixtures;

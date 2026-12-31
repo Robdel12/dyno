@@ -172,6 +172,11 @@ export function createCoordinator(config, bundle, {
       try { await retire(previous); }
       catch (error) { failures.push(`Native cleanup: ${error.message}`); }
     }
+    // Child tabs must stop producing traffic before project fixtures drain,
+    // including when the primary controller disappeared before reporting.
+    let children = await Promise.allSettled(controls(run.runId).map(control => control.closeParticipants(run.runId)));
+    for (let result of children)
+      if (result.status === 'rejected') failures.push(`Participant cleanup: ${result.reason.message}`);
     let native = controls(run.runId).map(control => control.finish(run.runId));
     let projectExecutions = previous.assignments.filter(assignment => !previous.tests[assignment.index].skipReason);
     let project = projectExecutions

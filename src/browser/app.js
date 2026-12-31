@@ -368,8 +368,11 @@ function elementClip(element, document, metrics) {
   let window = document.defaultView;
   let left = Math.floor(box.left + window.scrollX),
     top = Math.floor(box.top + window.scrollY);
-  let right = Math.ceil(box.right + window.scrollX),
-    bottom = Math.ceil(box.bottom + window.scrollY);
+  // Firefox can report a flush edge a fraction of a layout unit past the
+  // document (e.g. 1000.00003). Only snap at that boundary.
+  let edge = (value, limit) => value > limit && value - limit < 0.001 ? limit : Math.ceil(value);
+  let right = edge(box.right + window.scrollX, metrics.fullWidth),
+    bottom = edge(box.bottom + window.scrollY, metrics.fullHeight);
   if (
     ![left, top, right, bottom].every(Number.isSafeInteger) ||
     box.width <= 0 ||

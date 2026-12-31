@@ -155,9 +155,13 @@ test('an installed consumer typechecks suites, app APIs, config, fixtures, and i
   await writeFile(
     join(fixture.directory, 'consumer.ts'),
     `
-  import {test,describe,beforeEach,afterEach,Interactor,defineInteractor,type InteractorContext} from '@dyno-test/dyno';
+  import {test,describe,beforeEach,afterEach,workflow,Interactor,defineInteractor,type InteractorContext} from '@dyno-test/dyno';
   import {defineConfig} from '@dyno-test/dyno/config';
   import {instrumentCoverage} from '@dyno-test/dyno/coverage';
+  let visit = workflow('Visit', async ({app}, path: string) => {
+    await app.goto(path);
+    return app.document.title;
+  });
   let compiled = instrumentCoverage({code:'globalThis.answer = 42;',filename:'/project/app.js'});
   let truthiness: readonly number[] | undefined = compiled.coverage.bT?.['0'];
   // @ts-expect-error coverage counters are read-only
@@ -170,7 +174,11 @@ test('an installed consumer typechecks suites, app APIs, config, fixtures, and i
 beforeEach(({app})=>app.request('/api/reset',{method:'POST'}));
   describe('Contacts',()=>{
     beforeEach(async({app})=>{await app.goto('/');});afterEach(async({signal})=>{signal.throwIfAborted();});
-    test('saves',async({app,I,fixtures,test,step})=>{
+    test('saves',async({app,I,fixtures,test,step,session})=>{
+      let visitor = await session('Visitor');
+      let title: string = await visitor.run(visit, '/');
+      // @ts-expect-error this workflow takes a path
+      await visitor.run(visit, 42);
       let id:string=fixtures.contactId;let file:string=test.file;
       let saved:string=await step('Save contact',async()=> 'saved');
       // @ts-expect-error step labels must be strings

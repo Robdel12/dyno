@@ -35,7 +35,7 @@ export function createNative({ context, page, capabilities, close, raise }) {
     consoleMessages = Object.freeze([...consoleMessages, entry].slice(-100));
   };
   page.on('console', captureConsole);
-  context.once('close', () => page.off('console', captureConsole));
+  page.once('close', () => page.off('console', captureConsole));
   let changed = new Set();
   let cancelled = new Set();
   let requestKey = (request) =>
