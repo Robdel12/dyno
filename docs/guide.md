@@ -1,32 +1,45 @@
 <!-- Generated from source JSDoc. Run npm --prefix site run generate -- --write-markdown. -->
 # Using Dyno
 
-Dyno runs acceptance tests in the browser. You write JavaScript, use [Interactor.js](https://github.com/wwilsman/interactor.js) to work with the page, and check what changed for the person using it.
+Dyno runs your tests right next to your app. Clicks, typing and assertions stay in the browser, so you skip the round trip to Node on every step. Built-in timings show you which tests are slow and where the time went.
 
-Say you’re testing a contact form. What would convince you the save worked?
+## How fast is it?
+
+We ran both tests in the [contact demo](../examples/demo) 50 times each. **100 test executions took 5.83 seconds**, including starting the app, launching Chromium, writing reports and shutting everything down.
+
+That’s the median of five runs on an M4 Max with one headless Chromium worker and Node 24. The demo is small. One test fills out a form, saves it over HTTP and checks the response on screen. The other opens a fresh page and checks the form is empty. [Try the same run](guide.md#time-the-contact-demo), then measure a workflow in your own app.
+
+## Where did the time go?
+
+Dyno gets its name from the dyno graph you get after putting a car on the rollers. Each test run draws a curve. It climbs as tests finish. A long, flat stretch tells you one test took a while.
+
+In the example, importing 500 contacts takes 1.24 seconds. Choose **Compare runs** to see the same test take 180 milliseconds. The dotted line is the previous run. You can see exactly where the two runs pulled apart.
+
+Run `npx dyno --ui` and open **Slowest tests** in the reporter. Pick a test and open **Timings**. Was it the setup hook, the page load or the screenshot? Dyno records those timings automatically. Give a workflow a name with `step()` to see how long it took from the click to the result.
 
 ```js
-await app.goto('/contacts/new');
-await I.find('Name').then.fill('Robert');
-await I.click('Save');
-await I.find('Contact saved').visible();
+await step('Save contact', async () => {
+  await I.find('Name').then.fill('Robert');
+  await I.click('Save');
+  await I.find('Contact saved').visible();
+});
 ```
 
-That last line proves the app showed a confirmation. If the bug was a contact disappearing after a refresh, go back to the list and look for the new contact there. A success message alone would’ve missed that bug.
+If the tests are quick but the command still takes forever, [check the session timings](guide.md#read-the-numbers). They include work outside the tests, like building the test bundle, waiting for your server and cleaning up.
+
+## Test what people do in your app
+
+That last assertion checks the confirmation. If you’re fixing a bug where a saved contact disappears after a refresh, reopen the list and look for Robert. The confirmation alone would’ve missed it.
+
+[Interactor.js](https://github.com/wwilsman/interactor.js) reads the app’s DOM directly and waits for the result. Open DevTools to debug the test where it runs. The app keeps its full viewport while you inspect it.
 
 [Write your first test](guide.md#write-your-first-test) or [move a test from Playwright](guide.md#move-from-playwright).
 
-## Why run inside the browser?
-
-Most of a browser test is reading the page, interacting with it and waiting for it to change. Dyno keeps that work in the browser. Your test runs in its own JavaScript context and reads the app’s DOM directly. Checking a field doesn’t take a round trip to Node.
-
-The CLI starts your app, serves the test URL and reports the results. You can open that URL yourself with `npx dyno --manual`. For managed runs, Dyno uses Playwright Core to launch the browser, capture screenshots, size the window and handle native input like Tab. Run `npx dyno --ui` to watch a test and open DevTools where it’s running. The app keeps its full viewport while you inspect it.
-
 ## Where to go next
 
-- [How to write a good test](guide.md#how-to-write-a-good-test) explains what to assert, when to use a real browser and what Dyno checks for you.
+- [How to write a good test](guide.md#how-to-write-a-good-test) explains what to assert and what Dyno checks for you.
 - [Browser setup](browsers.md) covers managed browsers and opening the test URL yourself.
-- [Work with a coding agent](guide.md#work-with-a-coding-agent) covers writing tests, getting compact failure reports and checking a fix.
+- [Work with a coding agent](guide.md#work-with-a-coding-agent) covers writing tests, reading failures and checking a fix.
 - [API reference](api.md) lists the functions, options and types you can use.
 
 ## Write your first test
@@ -844,6 +857,20 @@ Session timing uses its own clock and includes startup, report writing, and shut
 </details>
 
 Each test keeps up to 500 entries. `truncated` tells you how many were left out. If the test couldn’t report timings, the field is absent. Request labels leave out queries, bodies and headers. Keep secrets out of step and screenshot names because they show up in reports.
+
+### Time the contact demo
+
+From a Dyno checkout with dependencies and Chromium installed, run the [contact demo](../examples/demo) 50 times in one session.
+
+```sh
+time node bin/dyno.js --config examples/demo/dyno.config.js --repeat 50
+```
+
+Start with the demo server stopped. Dyno starts it once and reuses the browser across rounds. Each round runs two tests with fresh documents. Check that all 100 executions passed. Use the elapsed time from `time` for the whole command, including CLI startup.
+
+We ran the command five times on macOS with an Apple M4 Max, Node 24.22.1 and one headless Chromium worker. The elapsed times were 6.16, 5.71, 5.83, 5.80 and 5.87 seconds. The median was 5.83 seconds.
+
+For your app, run the same selection before and after a change. Keep the browser, workers, test data and screenshots the same. Compare the full command time as well as the individual steps.
 
 ### Compare two runs
 

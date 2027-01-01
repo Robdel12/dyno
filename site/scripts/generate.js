@@ -62,7 +62,14 @@ export async function generate() {
   // Frontmatter is written as JSON, which is valid YAML.
   let page = async (path, frontmatter, body) => write(join(output, `${path}.md`), `---\n${JSON.stringify(frontmatter, null, 2)}\n---\n\n${links(body)}\n`);
   let action = (text, route, variant) => ({ text, link: base + route, variant });
-  await page('index', { title: overview.title }, overview.body);
+  let [tagline, ...intro] = overview.body.split('\n\n');
+  await page('index', { title: overview.title, template: 'splash', hero: {
+    tagline,
+    actions: [
+      action('Write your first test', 'guides/getting-started/', 'primary'),
+      action('Explore timings', 'guides/timings/', 'secondary'),
+    ],
+  } }, intro.join('\n\n'));
   // Starlight renders this entry at /404. Its build warns that [...slug] also lists it; the /404 route wins.
   await page('404', { title: 'Page not found', template: 'splash', pagefind: false, hero: {
     tagline: "This page isn't part of these docs. Search for it, or start from the top.",

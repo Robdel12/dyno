@@ -63,6 +63,20 @@
  *
  * Each test keeps up to 500 entries. `truncated` tells you how many were left out. If the test couldn’t report timings, the field is absent. Request labels leave out queries, bodies and headers. Keep secrets out of step and screenshot names because they show up in reports.
  *
+ * ## Time the contact demo
+ *
+ * From a Dyno checkout with dependencies and Chromium installed, run the [contact demo](../examples/demo) 50 times in one session.
+ *
+ * ```sh
+ * time node bin/dyno.js --config examples/demo/dyno.config.js --repeat 50
+ * ```
+ *
+ * Start with the demo server stopped. Dyno starts it once and reuses the browser across rounds. Each round runs two tests with fresh documents. Check that all 100 executions passed. Use the elapsed time from `time` for the whole command, including CLI startup.
+ *
+ * We ran the command five times on macOS with an Apple M4 Max, Node 24.22.1 and one headless Chromium worker. The elapsed times were 6.16, 5.71, 5.83, 5.80 and 5.87 seconds. The median was 5.83 seconds.
+ *
+ * For your app, run the same selection before and after a change. Keep the browser, workers, test data and screenshots the same. Compare the full command time as well as the individual steps.
+ *
  * ## Compare two runs
  *
  * In this example, one test imports 500 contacts. The import takes 1.24 seconds in the first run and 180 milliseconds in the second. That one change brings the suite from 2.39 seconds down to 1.33. In the interactive chart, select the long, flat stretch to see the slow test. Then choose **Compare runs**.

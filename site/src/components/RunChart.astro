@@ -7,7 +7,8 @@ import { settings } from '../../scripts/settings.js';
 // suite after that test got faster, drawn over the first one's ghost.
 let names = ['opens the inbox', 'saves a contact', 'validates the email field', 'archives a contact', 'imports 500 contacts', 'filters by name', 'shows an empty state', 'applies a coupon', 'rejects an expired card', 'sends a receipt', 'exports a CSV', 'signs out'];
 let slow = [120, 95, 140, 88, 1240, 110, 76, 130, 64, 98, 150, 82];
-let fast = slow.map((duration, index) => (index === 4 ? 180 : duration));
+let importIndex = names.indexOf('imports 500 contacts');
+let fast = slow.map((duration, index) => (index === importIndex ? 180 : duration));
 let pull = (durations) => pullCurve(names.map((name, index) => ({ id: String(index), index, name, duration: durations[index], status: 'passed' })));
 let first = pull(slow);
 let second = pull(fast);
@@ -16,7 +17,7 @@ let notes = (durations) => JSON.stringify(Object.fromEntries(names.map((name, in
 let ghost = ghostCurve(first, 'first');
 let pulls = [
   { name: 'first', curve: first, tests: notes(slow), caption: 'Select the flat stretch to see which test took the longest.' },
-  { name: 'second', curve: second, tests: notes(fast), ghost, caption: `The faster import saved ${timingDuration(first.time - second.time)} on this run.` }
+  { name: 'second', curve: second, tests: notes(fast), ghost, caption: `The import went from ${timingDuration(slow[importIndex])} to ${timingDuration(fast[importIndex])}, saving ${timingDuration(first.time - second.time)}.` }
 ].map((state) => {
   // The same title and readouts the reporter shows for a finished pull.
   return { ...state, title: finishedTitle({ failed: 0 }), passed: state.curve.done, head: sheetHead(state.curve, state.ghost), pace: timingDuration(pace(state.curve)) };
@@ -39,7 +40,7 @@ let reporterGuide = `${settings().base}guides/running/#open-the-reporter`;
         <span class="sheet-axis sheet-axis-x">{sheetSpan(curve, ghost)}</span>
       </div>
       <div class="details">
-        <span class="sheet-legend"><span class="legend-trace">This run</span>{ghost && <span class="legend-ghost">Previous run, {timingDuration(ghost.time)}</span>}</span>
+        <span class="sheet-legend"><span class="legend-trace">Example run</span>{ghost && <span class="legend-ghost">Previous run, {timingDuration(ghost.time)}</span>}</span>
         <span class="caption" aria-live="polite">{caption}</span>
       </div>
       <dl class="readouts">
@@ -75,22 +76,23 @@ let reporterGuide = `${settings().base}guides/running/#open-the-reporter`;
       for (let picked of pull.querySelectorAll('.sheet-step[data-picked]')) picked.removeAttribute('data-picked');
       step.setAttribute('data-picked', '');
       let caption = pull.querySelector('.caption');
-      if (caption) caption.textContent = `${tests[step.dataset.test ?? '']} In the reporter, this opens its output and screenshots.`;
+      if (caption) caption.textContent = `${tests[step.dataset.test ?? '']} See Timings for a breakdown.`;
     });
 </script>
 
 <style>
-  .instrument { position: relative; margin: 1.5rem 0; padding: 1.25rem 1.25rem 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  .instrument { container-type: inline-size; position: relative; margin: 0; padding: 1.25rem 1.25rem 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  :global(.sl-markdown-content) + .instrument { margin-block: 1.5rem; }
   .instrument[data-pull=first] [data-state=second], .instrument[data-pull=second] [data-state=first] { display: none; }
   .instrument-head { display: flex; align-items: center; gap: .75rem; min-height: 34px; margin-bottom: 1.75rem; padding-right: 8.5rem; }
   .instrument-head :global(.tach) { width: 52px; height: 30px; }
   .instrument-title { margin: 0; color: var(--ink); font-weight: 700; font-stretch: 112%; }
   .pull-again { position: absolute; top: 1.25rem; right: 1.25rem; padding: .35rem .8rem; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: .8125rem; font-weight: 650; cursor: pointer; }
   .pull-again:hover { border-color: var(--faint); }
-  .sheet-frame { height: clamp(170px, 26vw, 250px); margin: 0 0 2rem; }
+  .sheet-frame { height: clamp(170px, 30vh, 250px); margin: 0 0 2rem; }
   .sheet-axis { font-size: .75rem; }
   .sheet-flag { font-size: .8125rem; }
-  .details { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1.25rem; color: var(--muted); font-size: .8125rem; }
+  .details { display: grid; gap: .375rem; color: var(--muted); font-size: .8125rem; }
   .caption { color: var(--sl-color-gray-2); }
   /* The reporter's narrow layout: readouts in a row under the sheet, out to the card's edges. */
   .readouts { flex-direction: row; margin: 1rem -1.25rem -1rem; border-left: 0; border-top: 1px solid var(--line); }
@@ -107,13 +109,22 @@ let reporterGuide = `${settings().base}guides/running/#open-the-reporter`;
   @keyframes sweep { from { --progress: 0; } }
   @keyframes print { from { opacity: 0; translate: var(--flag-x) -90%; } }
 
+  @container (max-width: 22rem) {
+    .instrument-head { gap: .5rem; padding-right: 7.5rem; min-height: 42px; }
+    .instrument-head :global(.tach) { width: 36px; height: 22px; }
+    .instrument-title { font-size: .875rem; line-height: 1.2; font-stretch: 100%; }
+    .pull-again { min-height: 42px; padding-inline: .5rem; }
+    .sheet-flag { gap: 3px; font-size: .6875rem; font-stretch: 100%; }
+    .sheet-flag::before { width: 12px; }
+    .sheet-legend { column-gap: .75rem; flex-wrap: wrap; }
+  }
+
   @media (max-width: 40rem) {
     .instrument { padding: 1rem .875rem .875rem; }
     .readouts { flex-wrap: wrap; margin: 1rem -.875rem -.875rem; }
     .readout { flex-basis: 50%; padding: 8px 12px; }
     .readout dd { font-size: 20px; }
     .pull-again { top: 1rem; right: .875rem; }
-    .instrument-title { font-size: .9375rem; }
     .sheet-frame { height: 160px; }
   }
 </style>
