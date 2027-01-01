@@ -65,7 +65,7 @@ export function defineFixtureOperations(...maps) {
 }
 
 /**
- * Control fixture access for one app worker. Operations receive `(context, input, execution)`; reset and drain receive `(context, execution)`. Execution has IDs and an abort signal. For reset support, the controller immediately pauses app requests when created.
+ * Control fixture access for one app worker. Operations receive `(context, input, execution)`. Reset and drain receive `(context, execution)`. Execution has IDs and an abort signal. For reset support, the controller immediately pauses app requests when created.
  *
  * @api createFixtureController
  */
@@ -242,7 +242,7 @@ let readInput = async request => {
 
 /**
  * Handle fixed POST begin/call/drain routes in an outer Node listener. Returns false outside its path.
- * Keep this handler reachable while the app is paused; the control token never belongs in browser fixtures.
+ * Keep this handler reachable while the app is paused. The control token never belongs in browser fixtures.
  *
  * @api createFixtureHttpHandler
  */
@@ -305,7 +305,7 @@ export function createFixtureHttpHandler(controller, { token, path = defaultFixt
 
 /**
  * Connect Node worker callbacks to the app's fixed fixture protocol. Calls never retry or follow redirects.
- * `begin` returns execution fixtures and a same-origin browser binding; `drain` returns no browser data.
+ * `begin` returns execution fixtures and a same-origin browser binding. `drain` returns no browser data.
  *
  * @api connectFixtureControl
  */
@@ -343,7 +343,20 @@ export function connectFixtureControl({ url, workerId, token, path = defaultFixt
 
 /**
  * @guide fixtures Named app fixtures
- * Use `app.fixture` to create committed records through your app's real factories, then test them through the UI. Import the Node helpers from `@dyno-test/dyno/fixtures`; your app keeps its factories and database connections.
+ * Suppose you’re testing a contact search. Your test needs someone to find. Give the test a way to create that person through the same factory your app uses, then search through the UI.
+ *
+ * ```js
+ * await app.fixture('seed.user', { email: 'alice@example.test' });
+ * await app.goto('/contacts');
+ * await I.find('Search').then.fill('alice');
+ * await I.find('alice@example.test').visible();
+ * ```
+ *
+ * If you’re testing signup, create the account through the signup form instead. A fixture would skip the behavior you’re trying to test.
+ *
+ * ## Connect your app’s factories
+ *
+ * `seed.user` is a name you choose. Register it in the **test server only**. The example assumes your server already has a database, factories and a way to pause requests and stop jobs. Pass the worker ID and a private token from Node setup to that server. Return only the fields the test needs.
  *
  * ```js
  * import { defineFixtureOperations, createFixtureController, createFixtureHttpHandler } from '@dyno-test/dyno/fixtures';
@@ -352,7 +365,10 @@ export function connectFixtureControl({ url, workerId, token, path = defaultFixt
  *   workerId,
  *   context: { db, factories },
  *   operations: defineFixtureOperations({
- *     'seed.user': ({ factories }, input, { signal }) => factories.createUser(input, { signal }),
+ *     'seed.user': async ({ factories }, input, { signal }) => {
+ *       let user = await factories.createUser(input, { signal });
+ *       return { id: user.id };
+ *     },
  *   }),
  *   pause: () => appRequests.pause(),
  *   reset: ({ db }, { signal }) => resetDatabase(db, { signal }),
@@ -363,30 +379,32 @@ export function connectFixtureControl({ url, workerId, token, path = defaultFixt
  *
  * Call `handleFixtures(request, response)` before your normal Node app handler. It returns whether it handled the request. Keep it reachable while app requests are paused. If your framework already parses requests, call `controller.dispatch()` directly.
  *
- * Connect the worker's lifecycle callbacks in Node setup:
+ * ## Reset between tests
+ *
+ * Return these callbacks from your worker setup. Use the URL and token for that worker’s test server.
  *
  * ```js
  * import { connectFixtureControl } from '@dyno-test/dyno/fixtures';
  *
- * let control = connectFixtureControl({ url: appOrigin, workerId, token: privateControlToken });
- * return {
- *   beforeExecution: control.begin,
- *   drain: control.drain,
- *   teardown: () => stopOwnedAppResources(),
- * };
+ * export function workerFixtures({ appOrigin, workerId, privateControlToken }) {
+ *   let control = connectFixtureControl({ url: appOrigin, workerId, token: privateControlToken });
+ *   return { beforeExecution: control.begin, drain: control.drain };
+ * }
  * ```
  *
- * Close the controller before releasing its app dependencies. For reset support, `pause()` must immediately return a hold with `idle({ signal })` and `resume()`. Creating the controller takes that hold, blocking new app work.
+ * To reset app data safely, `pause()` must immediately return a hold with `idle({ signal })` and `resume()`. Creating the controller takes that hold, blocking new app work.
  *
- * Before each test, `begin` waits for existing work, resets the app, then resumes requests. Once resumed, the worker is prepared even if the reply is lost; you can still drain it by execution ID. Drain blocks new work and starts your drain callback before waiting, so the callback can stop producers or close streams. Requests stay paused until the next successful preparation. Failed or cancelled reset/drain leaves them paused.
+ * Before each test, `begin` waits for existing requests, resets the app and lets requests through again. Afterward, `drain` pauses new work and calls your cleanup function so you can stop jobs and close streams. If either step fails or gets cancelled, requests stay paused. Close the controller in your app’s teardown before shutting down the database.
  *
- * In a test, call `await app.fixture('seed.user', { email: 'alice@example.test' })`, then use navigation and Interactor to exercise the app. Omitted input means `null`. Operations return JSON. Reset may return an object of fixture values or `undefined`; drain returns no browser data.
+ * ## What crosses the network
+ *
+ * Operations take and return JSON. If you leave out the input, the operation receives `null`. Reset can return fixture values or `undefined`. Drain returns nothing to the browser.
  *
  * The default routes are POST `/__dyno_fixtures__/begin`, `/call` and `/drain`. To change them, set the same base `path` on the handler and control client. The private control token stays in Node. Browser calls get a same-origin path and a token for their execution only. Calls never retry or follow redirects. Keep tokens and returned records out of logs.
  *
- * Input is limited to 64 KiB, result envelopes to 1 MiB, and JSON depth to 64. Use plain JSON: no undefined properties, functions, dates, custom serializers, sparse arrays or cycles. Callback errors use fixed public messages; the original cause stays in Node.
+ * Input is limited to 64 KiB, result envelopes to 1 MiB, and JSON depth to 64. Use plain JSON. Leave out undefined properties, functions, dates, custom serializers, sparse arrays and cycles. Callback errors use fixed public messages. The original cause stays in Node.
  *
- * Cancelling a request can't undo committed writes or queued work. Honor the operation's signal; the controller waits for the operation to finish. Your app still owns jobs, service workers, database reset, shutdown, and ordinary requests that arrive late. Closing the controller is permanent: it uses a separate cleanup signal and never reopens requests.
+ * Cancelling a request can't undo committed writes or queued work. Honor the operation's signal. The controller waits for the operation to finish. Your app still owns jobs, service workers, database reset, shutdown, and ordinary requests that arrive late. Closing the controller uses a separate cleanup signal. Requests stay paused permanently.
  */
 
 /**
@@ -406,14 +424,14 @@ export function connectFixtureControl({ url, workerId, token, path = defaultFixt
  * @api FixtureExecution
  */
 /**
- * A pause on new app work. `idle` waits for accepted work to finish; `resume` releases this hold after reset. Resuming one hold must leave any other holds in place.
+ * A pause on new app work. `idle` waits for accepted work to finish. `resume` releases this hold after reset. Resuming one hold must leave any other holds in place.
  * @api FixtureHold
  */
 /**
- * An app factory or helper with explicit dependencies, JSON input, and execution context. Return browser-safe JSON after committing writes; your app must still drain any background work.
+ * An app factory or helper with explicit dependencies, JSON input, and execution context. Return browser-safe JSON after committing writes. Your app must still drain any background work.
  * @api FixtureOperation
  */
 /**
- * Run named fixtures in the app process. Creating the controller can pause app requests; failed or cancelled preparation/drain leaves them paused. Close it before releasing app dependencies.
+ * Run named fixtures in the app process. Creating the controller can pause app requests. Failed or cancelled preparation/drain leaves them paused. Close it before releasing app dependencies.
  * @api FixtureController
  */

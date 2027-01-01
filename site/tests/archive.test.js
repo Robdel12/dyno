@@ -10,6 +10,7 @@ async function fixture(t, version, path = '/dyno/') {
   t.after(() => rm(directory, { recursive: true, force: true }));
   await writeFile(join(directory, 'version.json'), JSON.stringify({ schemaVersion: 1, version, packageVersion: version.slice(1), path, base: `${path}${version}/`, commit: 'a'.repeat(40), dirty: false }));
   await writeFile(join(directory, 'index.html'), `Docs for ${version}`);
+  await writeFile(join(directory, 'llms.txt'), `Index for ${version}`);
   return directory;
 }
 

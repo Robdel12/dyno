@@ -24,7 +24,7 @@
  * });
  * ```
  *
- * Dyno gives each test 10 seconds, including hooks and document startup. Interactor assertions get up to 2 seconds. Change `timeout` or `expectTimeout` when the workflow needs it; use [timings](guide.md#understand-where-time-goes) to find out why.
+ * By default a test has 10 seconds, including startup and hooks. Interactor waits up to 2 seconds for each assertion. If a test runs out of time, [check the timings](guide.md#understand-where-time-goes) before changing `timeout` or `expectTimeout`. A longer wait won’t help if the account is signed out.
  *
  * <details>
  * <summary>All options and defaults</summary>
@@ -37,15 +37,15 @@
  * | `cleanupTimeout` | `5000` | Total budget for cleanup after execution ends |
  * | `expectTimeout` | `min(2000, timeout / 2)`, rounded down | Interactor assertion timeout |
  * | `runTimeout` | `60000` | Headless browser opening and results deadline, after app readiness |
- * | `host`, `port` | `127.0.0.1`, `7357` | Gateway address; port 0 chooses a free port |
+ * | `host`, `port` | `127.0.0.1`, `7357` | Gateway address. Port 0 chooses a free port |
  * | `browser.name`, `path`, `args` | `chromium`, Playwright build, `[]` | Managed target, optional executable, and launch arguments |
  * | `browser.deviceScaleFactor` | `1` | Playwright pixel ratio from 1 to 3 |
  * | `browser.isMobile`, `browser.hasTouch` | `false` | Emulate mobile viewport behavior and touch input |
  * | `browser.userAgent` | Browser default | Override the managed browser user agent |
- * | `viewport` | Browser size; managed: 1280 × 800 | Required app viewport dimensions. A visible Chromium window scales a viewport larger than your screen down to fit; the app and its screenshots stay full size. |
+ * | `viewport` | Browser size. Managed: 1280 × 800 | Required app viewport dimensions. A visible Chromium window scales a viewport larger than your screen down to fit. The app and its screenshots stay full size. |
  * | `reportDir` | `.dyno/reports` | Saved JSON, JUnit, and HTML per browser run |
  * | `reportImages` | `false` | Copy captured PNGs into [saved reports](guide.md#saved-reports) |
- * | `coverage` | Disabled | App coverage filters, build baseline, reporters, and thresholds; activate with `--coverage` or `coverage.enabled` |
+ * | `coverage` | Disabled | App coverage filters, build baseline, reporters, and thresholds. Activate with `--coverage` or `coverage.enabled` |
  * | `artifactsDir` | `.dyno/artifacts` | PNG output directory |
  * | `webServer.url` | Required | HTTP(S) origin without a path |
  * | `webServer.command` | None | App startup command |
@@ -55,15 +55,15 @@
  * | `webServer.reuseExistingServer` | `false` | Reuse a responding server |
  * | `setup` | None | Node setup module |
  * | `seed`, `random` | None, `false` | Repeatable randomized priority or a generated seed |
- * | `workers` | `1` | Managed worker count, from 1 to 32; concurrent runs need project worker setup |
+ * | `workers` | `1` | Managed worker count, from 1 to 32. Concurrent runs need project worker setup |
  * | `forbidOnly` | Whether `CI` is set | Reject focused test/suite definitions |
- * | `autoRun` | `true` | Start tests as soon as a live session's browser is ready. Set `false` to have the first run of a `--ui`, `--watch`, or `--manual` session wait until you start it from the reporter; saved changes in `--watch` still rerun |
+ * | `autoRun` | `true` | Start tests as soon as a live session's browser is ready. Set `false` to have the first run of a `--ui`, `--watch`, or `--manual` session wait until you start it from the reporter. Saved changes in `--watch` still rerun |
  *
  * </details>
  *
  * ## Set up real app data
  *
- * Point `setup` at a Node module. Its async default export receives `{ config, session, signal, onCleanup }` and returns the resources your tests need:
+ * If you need a database or a signed-in account, add `setup: './tests/setup.js'` to your config. Dyno loads that file in Node before the run. Here’s how you’d wire up your project’s own `startTestProject` helper in `tests/setup.js`.
  *
  * ```js
  * import { startTestProject } from './support/project.js';
@@ -75,25 +75,26 @@
  *
  * `startTestProject` is your helper. Return `webServer` overrides, app `env`, JSON-safe `fixtures` for tests, and a `teardown` function. Keep credentials out of browser fixtures. Register cleanup with `onCleanup` as you acquire each resource. These callbacks run even if setup throws. Setup messages go to stderr.
  *
- * Use project factories to create committed records and real sessions. Return the IDs and paths a scenario needs, then exercise the behavior through the app. Share immutable fixture inputs rather than mutable records. For concurrent runs, [give each worker its own resources](guide.md#concurrent-runs).
+ * Say you’re testing a refund. Create a paid order with your app’s factory and pass its ID to the test in `fixtures`. Open that order in the browser and issue the refund through the app. If the next test needs a paid order too, give it a new one.
  *
- * Use [named app fixtures](guide.md#named-app-fixtures) to call your real factories through `app.fixture`. Keep that test control outside production entrypoints. Operations receive explicit app dependencies; Dyno handles execution ownership and transport, while your app owns factories, auth, queues and visual comparison.
+ * For data that changes per test, use `beforeExecution` or call [named app fixtures](guide.md#named-app-fixtures) from the browser. For concurrent runs, [give each worker its own resources](guide.md#concurrent-runs).
  *
  * ## Clean up after interrupted runs
  *
- * Teardown and `onCleanup` callbacks run when Dyno stops normally, on Ctrl-C, and when you close its terminal. Pressing Ctrl-C again a second or more later quits without waiting for them. That, a crash, `kill -9`, or a machine that loses power leaves the resources setup started (containers, databases) running.
+ * Dyno runs cleanup when you quit normally, close the terminal or press Ctrl-C. If the machine loses power or you force the process to quit, your test database or containers might still be around tomorrow.
  *
- * Dyno remembers each session that has project setup until its cleanup finishes. The next time it starts, it passes any session that ended early to an optional `reclaim` export from your setup module:
+ * Give resources a name that includes `session.id`. On the next run, Dyno passes any unfinished sessions to your setup module’s optional `reclaim` function. Here both helpers belong to your app. Make `stopTestProject` safe to call even if setup only made it halfway through.
  *
  * ```js
- * export default async function setup({ session }) {
- *   // Name what you start after the session, so reclaim can find it later.
- *   let project = `myapp-tests-${session.id}`;
- *   …
+ * import { startTestProject, stopTestProject } from './support/project.js';
+ *
+ * export default async function setup({ session, signal, onCleanup }) {
+ *   let name = 'myapp-tests-' + session.id;
+ *   return startTestProject({ name, signal, onCleanup });
  * }
  *
  * export async function reclaim({ session }) {
- *   await exec('docker', ['compose', '-p', `myapp-tests-${session.id}`, 'down', '--volumes']);
+ *   await stopTestProject('myapp-tests-' + session.id);
  * }
  * ```
  *
@@ -101,13 +102,13 @@
  *
  * ## Finish work before reusing resources
  *
- * A fresh page doesn't stop server writes, background jobs, or service workers. Return `drain` to finish that work between tests. Stop new work from the old scenario, release held requests, and wait for its work to finish before reusing resources.
+ * If an import is still writing rows when the next test resets the database, you’ve got a race. Return a `drain` function from setup. Have it stop new work, release any requests you’ve held open and wait for jobs to finish.
  *
  * Between tests Dyno retires the old document, then calls `drain({ runId, executionId, workerId, test, signal })`. It runs once per non-skipped execution, including the last one before results are saved. The final app can stay open for inspection, so drain must still stop it from starting new backend work. Its duration appears in session timings.
  *
- * Keep draining within `cleanupTimeout` and honor its cancellation signal. A failure ends the session and saves accepted results; remaining tests stay unassigned. Dyno waits for your callback before releasing resources, so ignoring cancellation can delay shutdown. Teardown must still work after a drain failure.
+ * Keep draining within `cleanupTimeout` and honor its cancellation signal. A failure ends the session and saves accepted results. Remaining tests stay unassigned. Dyno waits for your callback before releasing resources, so ignoring cancellation can delay shutdown. Teardown must still work after a drain failure.
  *
- * Use shared setup for session resources, worker setup for private resources, and `beforeExecution` to prepare each scenario before browser hooks. Preparation uses part of the test timeout; browser work gets the remaining time. Timings show preparation and cleanup separately. For a multi-process app, use one project command to start the stack and handle shutdown.
+ * Use shared setup for session resources, worker setup for private resources, and `beforeExecution` to prepare each scenario before browser hooks. Preparation uses part of the test timeout. Browser work gets the remaining time. Timings show preparation and cleanup separately. For a multi-process app, use one project command to start the stack and handle shutdown.
  */
 
 import { access } from 'node:fs/promises';

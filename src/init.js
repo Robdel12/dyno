@@ -1,22 +1,29 @@
 /**
  * @guide getting-started Write your first test
- * Start with a workflow you care about. We'll use saving a contact here; swap in your app's route, labels and expected result.
+ * Pick one thing that already works in your app. We’ll save a contact and check the confirmation. You can follow along with any form that has a label, a button and a visible result.
  *
  * ## Install Dyno
  *
- * You'll need Node 24+. The package is `@dyno-test/dyno` and the command is `dyno`. For unreleased changes, including builds before the first npm release, use `npm install --save-dev github:Robdel12/dyno` in place of the first command.
+ * You’ll need Node 24 or newer and a project that can load ES modules. If your package explicitly sets `"type": "commonjs"`, put the tests and config in a separate ES module package.
+ *
+ * Install Dyno as a dev dependency. The next version uses GitHub. Tagged releases use the matching npm package.
  *
  * ```sh
- * npm install --save-dev @dyno-test/dyno
+ * npm install --save-dev github:Robdel12/dyno
+ * ```
+ *
+ * Once you’ve installed Dyno, create the starter files and download Chromium.
+ *
+ * ```sh
  * npx dyno init
  * npx dyno install
  * ```
  *
- * `init` adds a config and an example test without overwriting existing files. Commit your lockfile so local runs and CI use the same Dyno revision.
+ * `init` creates `dyno.config.js` and `tests/browser/home.test.js`. If either file exists, it stops before writing anything. Commit your lockfile so everyone gets the same version.
  *
  * ## Point it at your app
  *
- * In `dyno.config.js`, set the command that starts your app and the URL it serves:
+ * In `dyno.config.js`, use the command you normally run and the URL it prints. For example, if your dev server listens on port 5173, change the port below.
  *
  * ```js
  * export default {
@@ -29,11 +36,11 @@
  * };
  * ```
  *
- * Dyno starts that command for you. Locally, `reuseExistingServer` lets you use an app that's already running; Dyno leaves that server alone when it stops.
+ * Dyno starts the server for you. If you already have it running locally, `reuseExistingServer` lets Dyno use it and leave it running afterward.
  *
  * ## Test the result
  *
- * Replace the example test in `tests/browser`:
+ * The starter looks for “Welcome” on your home page. Change that text to something your app shows, or replace `tests/browser/home.test.js` with a workflow like this one. Update the route, field label and confirmation to match your app.
  *
  * ```js
  * import { describe, test } from '@dyno-test/dyno';
@@ -43,12 +50,12 @@
  *     await app.goto('/contacts/new');
  *     await I.find('Name').then.fill('Robert');
  *     await I.click('Save');
- *     await I.find('$([role=status])').text('Contact saved');
+ *     await I.find('Contact saved').visible();
  *   });
  * });
  * ```
  *
- * Interactor waits for the expected UI. Await each action and assertion, and keep tests inside a named `describe`.
+ * `app.goto` opens the page. `I` is your Interactor. It finds the field by its label and waits for the confirmation after you click Save. Await every action and assertion so the test can’t finish before the work does.
  *
  * ## Run it
  *
@@ -57,9 +64,9 @@
  * npx dyno --ui
  * ```
  *
- * `doctor` checks your config, test bundle and browser setup. `--ui` runs the test with the app visible. Use `npx dyno` for a headless run.
+ * `doctor` checks your config, bundle and browser setup. With `--ui` you can watch the test run. Change the expected confirmation to something you know is wrong, rerun and read the failure. Put it back and check that the test passes.
  *
- * Next, [learn the interaction basics](guide.md#interact-with-the-app) or [share workflows with custom interactors](guide.md#custom-interactors). JavaScript, JSX, TypeScript and TSX work; run your own type checker for TypeScript.
+ * Use `npx dyno` for a headless run. Next, [choose what to assert](guide.md#how-to-write-a-good-test) or [learn how to find controls](guide.md#interact-with-the-app).
  */
 
 import { access, mkdir, unlink, writeFile, readFile } from 'node:fs/promises';

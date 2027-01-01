@@ -1,10 +1,12 @@
 /**
  * @guide coverage Code coverage
- * Run `dyno --coverage` to see which app code your tests exercise. Dyno prints a summary and saves coverage beside the run report. It works in managed and manually connected browsers.
+ * Did any of your checkout tests hit the expired card branch? Run `npx dyno --coverage` with an instrumented build to find out. If the branch ran, read the test too. It might never check whether the customer saw a useful error.
+ *
+ * Dyno prints a summary and saves coverage beside the run report. You can collect it in both managed and manual browsers.
  *
  * ## Instrument your app
  *
- * Your app's build adds Istanbul counters to the code it serves. Existing Istanbul build plugins work with Dyno's collector. Enable them when `process.env.DYNO_COVERAGE === '1'`; Dyno sets that variable on app servers it starts for coverage runs. A reused server must already serve an instrumented build.
+ * Your app's build adds Istanbul counters to the code it serves. Existing Istanbul build plugins work with Dyno's collector. Enable them when `process.env.DYNO_COVERAGE === '1'`. Dyno sets that variable on app servers it starts for coverage runs. A reused server must already serve an instrumented build.
  *
  * You can also use Dyno's Node helper to instrument compiled JavaScript. Call it after your compiler and before bundling, with the compiler's source map. Keep instrumentation off in normal development and production builds.
  *
@@ -26,13 +28,16 @@
  * Instrument every included source module during the app build, including lazy routes that tests may never load. Save each helper result's `coverage` under its `path` in a JSON object before the server reports ready. These zero-hit entries form an Istanbul baseline. The baseline must come from the same build as the served code. Include `sourcesContent` in compiler maps so source changes can be checked even when their counter locations stay the same.
  *
  * ```js
- * coverage: {
- *   baseline: '.dyno/coverage-baseline.json',
- *   include: ['src/**'],
- *   exclude: ['src/**\/*.test.*'],
- *   reporters: ['text', 'html', 'lcov', 'json'],
- *   thresholds: { lines: 80, branches: 70 },
- * }
+ * export default {
+ *   webServer: { command: 'npm run dev', url: 'http://127.0.0.1:3000' },
+ *   coverage: {
+ *     baseline: '.dyno/coverage-baseline.json',
+ *     include: ['src/**'],
+ *     exclude: ['src/**\/*.test.*'],
+ *     reporters: ['text', 'html', 'lcov', 'json'],
+ *     thresholds: { lines: 80, branches: 70 },
+ *   },
+ * };
  * ```
  *
  * Paths are relative to the config directory. Include and exclude rules match original source paths after mapping. Without a baseline, the report says **loaded files** and leaves unvisited modules out of the percentage. Thresholds apply to that reported set.
@@ -47,7 +52,7 @@
  *
  * Coverage artifacts live under the saved run's `coverage/` folder. Choose `text`, `html`, `lcov`, `json`, or `json-summary` reporters. HTML shows original source when source maps contain `sourcesContent`. JSON preserves Istanbul data for other tools. Configured thresholds fail the command when a metric falls short.
  *
- * Dyno collects from the app's main window across navigation and cleanup. Workers, service workers, embedded frames, and server-side rendering need separate collectors. Crashes and forced shutdown can lose final counters; the saved report marks incomplete collection. Collection failures fail the command while preserving completed test results.
+ * Dyno collects from the app's main window across navigation and cleanup. Workers, service workers, embedded frames, and server-side rendering need separate collectors. Crashes and forced shutdown can lose final counters. The saved report marks incomplete collection. Collection failures fail the command while preserving completed test results.
  */
 
 import { isAbsolute } from 'node:path';

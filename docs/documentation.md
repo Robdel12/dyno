@@ -8,7 +8,7 @@ Use `@guide slug Page title` for a guide, then add its slug to `site/navigation.
 
 Use `@api Application.goto` for an API explanation. Public signatures come from `types/`; TypeDoc combines them with source copy. Missing copy, duplicate tags, and stale API names fail the build. Keep declarations accurate when behavior changes.
 
-The CLI page uses actual `--help` output. The complete test comes from `examples/demo/tests/contact.test.js`, which the browser suite runs. Browser support and contributor docs stay in Markdown.
+The CLI page uses actual `--help` output. The complete test comes from `examples/demo/tests/contact.test.js`, which the browser suite runs. Edit browser support in `docs/browsers.md`. Keep contributor notes in the repo. Each version serves an `llms.txt` index and an `index.md` beside each HTML article. Both use the same Astro collection as the site.
 
 ```sh
 npm ci

@@ -17,7 +17,6 @@ if (version !== 'next') {
   if (dirty) throw new Error('Release docs require a clean checkout.');
   if (await git('rev-parse', `${version}^{commit}`) !== commit) throw new Error('Release tag must point to this exact checkout.');
 }
-process.env.DYNO_DOCS_BASE = base;
 process.env.DYNO_DOCS_COMMIT = commit;
 await generate();
 let { stdout, stderr } = await exec(process.execPath, [join(site, 'node_modules/astro/bin/astro.mjs'), 'build'], {

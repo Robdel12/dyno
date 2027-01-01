@@ -46,5 +46,10 @@ let { version, path, base } = settings();
   select { padding: .35rem; max-width: 12rem; background: var(--sl-color-bg); color: var(--sl-color-white); border: 1px solid var(--sl-color-gray-4); border-radius: .25rem; }
   label { color: var(--sl-color-gray-2); }
   #version-status { font-size: .75rem; }
+  #version-status:empty { display: none; }
+  @media (max-width: 24rem) {
+    .docs-header { gap: .375rem; --sl-nav-gap: .25rem; }
+    select { font-size: .75rem; padding-inline: .15rem; }
+  }
   @media (max-width: 50rem) { label { display: none; } #version-status { position: absolute; top: 100%; right: 0; padding: .25rem .5rem; background: var(--sl-color-bg); } select { max-width: 9.5rem; } }
 </style>

@@ -1,6 +1,6 @@
 /**
  * @guide custom-interactors Custom interactors
- * Once a few tests use the same form or component, give that workflow a name. Keep the definition with your app's test support—or beside the component—so tests can import it.
+ * If five tests fill in the same login form, you’re going to have five tests to edit when it changes. Put the steps in one action and give it a name you’d use in conversation, like `signIn`.
  *
  * ```js
  * // tests/interactors/login.js
@@ -24,21 +24,21 @@
  * });
  * ```
  *
- * Bind it to the test's `I` when you use it:
+ * In a test that receives `I` and `step`, try signing in with the wrong password.
  *
  * ```js
  * import { LoginForm } from './interactors/login.js';
  *
  * let login = LoginForm(I, '$(form)');
- * await step('Sign in', () => login.signIn(user));
+ * await step('Sign in', () => login.signIn({ email: 'alex@example.test', password: 'wrong' }));
  * await login.assert.hasError('Check your password');
  * ```
  *
- * Share definitions, not bound instances. Each binding gets the test's scope, assertion settings and cancellation signal. It follows the app after navigation without caching elements or changing other interactors.
+ * Share the definition. Bind it to each test’s own `I`. Each binding gets the test's scope, assertion settings and cancellation signal. It follows the app after navigation without caching elements or changing other interactors.
  *
  * ## Compose smaller components
  *
- * A custom interactor can bind inside another one. With your own `Post`, `Composer` and selector:
+ * Suppose each post on a page has its own reply box. Bind your `Composer` to the `Post` you’re replying to. Your app supplies both interactors and `postSelector`.
  *
  * ```js
  * let reply = Composer(Post(I, postSelector(words)), '$([aria-label="Reply"])');
@@ -49,7 +49,7 @@
  *
  * Assertions receive `$` for the current subject and `root()` for the component root. Return a boolean, including `false` when content is missing. Interactor treats `undefined` as success for callbacks that throw on failure. Custom assertions support `.not` and failure-message objects.
  *
- * Keep navigation, fixture requests, screenshots and named steps in the surrounding workflow. TypeScript infers custom method arguments; use `InteractorContext` when annotating assertion callbacks.
+ * Keep navigation, fixture requests, screenshots and named steps in the surrounding workflow. TypeScript infers custom method arguments. Use `InteractorContext` when annotating assertion callbacks.
  */
 
 /**
@@ -59,7 +59,7 @@
  */
 
 /**
- * Bind an independent root that resolves again after navigation. Create scopes before chaining; a missing root fails instead of searching elsewhere.
+ * Bind an independent root that resolves again after navigation. Create scopes before chaining. A missing root fails instead of searching elsewhere.
  *
  * @api Interactor.scope
  */
@@ -77,7 +77,7 @@
  */
 
 /**
- * Send a real key to the focused app element when browser defaults matter, such as Tab navigation. Requires managed keyboard support. Use upstream `press` for app-defined keyboard handlers; it runs directly in the browser.
+ * Send a real key to the focused app element when browser defaults matter, such as Tab navigation. Requires managed keyboard support. Use upstream `press` for app-defined keyboard handlers. It runs directly in the browser.
  *
  * @api Interactor.nativePress
  */
@@ -103,7 +103,7 @@
  */
 
 /**
- * A browser file input fixture. `bytes` accepts a string, Blob or other BlobPart; `name` is the filename and `type` is an optional MIME type.
+ * A browser file input fixture. `bytes` accepts a string, Blob or other BlobPart. `name` is the filename and `type` is an optional MIME type.
  *
  * @api UploadFile
  */
@@ -122,7 +122,7 @@
 
 /**
  * @guide interactors Interact with the app
- * Your test gets two things you'll use constantly: `app` to navigate and make requests, and `I` to interact with the UI. `I` is [Interactor.js](https://github.com/wwilsman/interactor.js), rooted in your app's current document.
+ * Use `app` to open a page and `I` to work with what’s on it. `I` is [Interactor.js](https://github.com/wwilsman/interactor.js). It runs in the browser and follows your app as you navigate.
  *
  * ```js
  * await app.goto('/contacts/new');
@@ -135,7 +135,7 @@
  *
  * ## Find what someone would use
  *
- * Strings match text, placeholders and related label controls. They match the whole text; use a regular expression for a partial match. Use `$(...)` when you need CSS:
+ * Start with the text on a button or the label on a field. Strings match the whole text, including placeholders. A regular expression can match part of it. When you need a specific element, put a CSS selector inside `$(...)`.
  *
  * ```js
  * await I.find('Email').then.fill('rob@example.com');
@@ -145,7 +145,7 @@
  *
  * `rendered()` checks displayed content, including below the fold. `visible()` also requires it to be in the viewport. Assertions retry until they match, then continue immediately. `expectTimeout` sets the assertion deadline.
  *
- * For changing browser state, use an assertion callback:
+ * If saving takes you to the dashboard, wait for the URL to change with an assertion callback.
  *
  * ```js
  * await I.assert(
@@ -156,19 +156,19 @@
  *
  * ## Work within a component
  *
- * Use `scope()` to narrow the root. It finds that root again after navigation, so you can reuse the scope within a test:
+ * If two forms have an Email field, start with the form you mean. `scope()` finds it again after navigation, so you can reuse the scope in the same test.
  *
  * ```js
- * let contact = I.scope('$(form)');
+ * let contact = I.scope('$(form[aria-label="Contact"])');
  * await contact.find('Email').then.fill('rob@example.com');
  * ```
  *
- * A missing root fails. Create scopes before chaining; use `I.scope(selector)` rather than `I.find(selector).then.scope()`.
+ * A missing root fails. Create scopes before chaining. Use `I.scope(selector)` rather than `I.find(selector).then.scope()`.
  *
- * `fill()` replaces an editable input or textarea value and sends input/change events. To select a file:
+ * `fill()` replaces an editable input or textarea value and sends input/change events. Use `upload()` for a file input.
  *
  * ```js
- * await contact.find('Photo').then.upload({
+ * await contact.find('Attachment').then.upload({
  *   name: 'note.txt',
  *   bytes: 'Storm notes',
  *   type: 'text/plain',
@@ -179,7 +179,7 @@
  *
  * ## Check the right thing
  *
- * Built-in assertions cover text, values, visibility and more. `contains(selector)` checks for a descendant, not a text substring. For a DOM predicate, bind a scope:
+ * `contains(selector)` looks for a matching descendant. If you only know part of a message, use a regular expression or check the text inside a specific region.
  *
  * ```js
  * await I.scope('$([role=status])').assert(

@@ -16,9 +16,8 @@ before(async () => {
   );
   let [pack] = JSON.parse(packed);
   assert.ok(pack.files.some((file) => file.path === 'src/browsers.js'));
-  assert.ok(pack.files.some((file) => file.path === 'docs/browsers.md'));
-  assert.ok(pack.files.some((file) => file.path === 'docs/architecture.md'));
-  assert.ok(pack.files.some((file) => file.path === 'docs/documentation.md'));
+  assert.deepEqual(pack.files.map(file => file.path).filter(path => path.startsWith('docs/')).sort(),
+    ['docs/api.md', 'docs/browsers.md', 'docs/guide.md']);
   assert.ok(pack.files.some((file) => file.path === 'vendor/interactor/LICENSE'));
   assert.equal(pack.files.some((file) => file.path.startsWith('site/')), false);
   assert.equal(

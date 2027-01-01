@@ -1,0 +1,25 @@
+---
+import PageTitle from '@astrojs/starlight/components/PageTitle.astro';
+import { guideNavigation } from '../../navigation.js';
+import { settings } from '../../scripts/settings.js';
+
+let { id } = Astro.locals.starlightRoute.entry;
+let section = guideNavigation.find(group => group.items.some(item => item.slug === id));
+let markdown = settings().base + (id ? id + '/' : '') + 'index.md';
+---
+<div class="page-links">
+  <span>{section?.label ?? 'Reference'}</span>
+  <a href={markdown}>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 1.5h6l4 4v9H3zM9 1.5v4h4M5.5 8.5h5m-5 3h4"/>
+    </svg>
+    Markdown
+  </a>
+</div>
+<PageTitle />
+<style>
+  .page-links { display: flex; align-items: center; justify-content: space-between; margin-bottom: .65rem; font-size: .875rem; }
+  span { color: var(--accent-text); font-weight: 680; }
+  a { display: flex; align-items: center; gap: .35rem; padding-block: .5rem; color: var(--muted); text-decoration: none; }
+  a:hover { color: var(--ink); text-decoration: underline; }
+</style>

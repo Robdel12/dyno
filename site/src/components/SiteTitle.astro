@@ -9,6 +9,7 @@ let { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
 <style>
   .site-title { display: inline-flex; align-items: center; padding: 4px 2px; color: var(--sl-color-white); text-decoration: none; }
   .site-title :global(.wordmark) { font-size: 1.75rem; }
+  @media (max-width: 22rem) { .site-title :global(.wordmark) { font-size: 1.25rem; } }
   /* The roller turns as you scroll, like the drum under a car on the dyno. Turning the whole svg keeps it on the compositor. */
   @supports (animation-timeline: scroll()) {
     .site-title :global(.roller) { animation: roll linear both; animation-timeline: scroll(root); }
