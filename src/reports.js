@@ -1,6 +1,6 @@
 /**
  * @guide reports Saved reports
- * The CLI prints an HTML report path after each browser run. Open `index.html` directly after Dyno stops to search tests, read failures and source excerpts, and inspect console output and timings.
+ * When a test fails on someone else’s machine, ask for the whole report folder. You can open `index.html` in your browser with Dyno stopped. Find the failed test to see the line that failed, what the app logged and how long each step took.
  *
  * Reports live in `.dyno/reports/<run-id>/`. Change that with `reportDir` or `--report-dir path`. Copy the whole folder to share a report. Old reports stay until you remove them.
  *
@@ -14,7 +14,7 @@
  *
  * Each standalone run folder includes `run.json`, `junit.xml`, `schedule.json`, and `session.json`. JSON output emits a `report-saved` event. `run.json` uses `schemaVersion: 1`, stable test descriptors, outcomes, and summary counts. A screenshot copied into the report has status `captured` and relative `path` and `url` fields. When copying is disabled, the attachment has status `omitted`, a reason, and capture metadata.
  *
- * Runs are `completed` or `interrupted`; tests without accepted results are `not-run`. Failures retain their phase and source context. JUnit adds an error case for interruption, so an unfinished run can't look green.
+ * Runs are `completed` or `interrupted`. Tests without accepted results are `not-run`. Failures retain their phase and source context. JUnit adds an error case for interruption, so an unfinished run can't look green.
  *
  * Dyno saves results before reporting completion, including accepted outcomes on signals, browser loss, and app failure. A force kill or machine failure can't flush results. Storage errors fail the CLI, and partially written run folders aren't published as reports. With copying enabled, a source image removed before saving appears as **Screenshot unavailable**.
  *
@@ -26,7 +26,7 @@
  *
  * `rounds.jsonl` records completed and interrupted rounds, per-test outcomes, and paths to their worker schedules under `schedules/`. Full portable reports are retained under `runs/` for failed or interrupted rounds and the final round. Those reports include PNGs when `reportImages` is enabled. Successful intermediate rounds keep compact evidence. Session timing lives once in the batch folder.
  *
- * Round evidence and retained reports share a 256 MiB budget. Reaching it stops repetition, marks unavailable evidence explicitly, and preserves accepted counts in `batch.json`. The aggregate summary, final compact outcome record, and session timing are saved outside that budget so a limit cannot hide a failure or stop reason. Batch metadata updates after each saved round; HTML and JUnit are finalized on shutdown. Storage failures also fail the command. Copy the whole batch folder to keep its relative report and image links; printed commands refer to the original local paths.
+ * Round evidence and retained reports share a 256 MiB budget. Reaching it stops repetition, marks unavailable evidence explicitly, and preserves accepted counts in `batch.json`. The aggregate summary, final compact outcome record, and session timing are saved outside that budget so a limit cannot hide a failure or stop reason. Batch metadata updates after each saved round. HTML and JUnit are finalized on shutdown. Storage failures also fail the command. Copy the whole batch folder to keep its relative report and image links. Printed commands refer to the original local paths.
  */
 
 import { mkdir, mkdtemp, readFile, writeFile, copyFile, rename, rm, stat } from 'node:fs/promises';

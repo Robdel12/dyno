@@ -12,11 +12,13 @@
 
 /**
  * @guide timings Understand where time goes
- * Open **Slowest tests** in the reporter, then a test's **Timings** tab. Dyno always records document startup, hooks, the test body, queued errors, and operations such as navigation, requests, screenshots, and native calls.
+ * If a run took 30 seconds and your slowest test only took two, where did the rest go? Open **Slowest tests** in the reporter, pick a test and look at **Timings**. You’ll see how long it spent starting up, running hooks, navigating and taking screenshots.
  *
- * Give meaningful workflows a name with `step()`:
+ * Use `step()` to group work you’d recognize from the app. Now you can see how long it took to save a contact, including the wait for confirmation.
  *
  * ```js
+ * import { describe, test } from '@dyno-test/dyno';
+ *
  * describe('Contacts', () => {
  *   test('saves a contact', async ({ app, I, step }) => {
  *     await app.goto('/contacts/new');
@@ -29,11 +31,11 @@
  * });
  * ```
  *
- * Use steps in hooks too. Await them before finishing; they return the callback's value and preserve its error. Custom Interactor actions stay inside the enclosing test or hook unless you add a named step.
+ * Use steps in hooks too. Await them before finishing. They return the callback's value and preserve its error. Custom Interactor actions stay inside the enclosing test or hook unless you add a named step.
  *
  * ## Read the numbers
  *
- * Durations include waiting, not just CPU work. Nested steps include their children and parallel operations overlap, so don't add all rows together. Debug pauses are included and marked. Requests end when headers arrive; body reading belongs to the surrounding step.
+ * Durations include waiting, not just CPU work. Nested steps include their children and parallel operations overlap, so don't add all rows together. Debug pauses are included and marked. Requests end when headers arrive. Body reading belongs to the surrounding step.
  *
  * Check `session.json` when browser tests are fast but the command is slow. It separates config, bundling, project setup, server readiness, browser startup/results, and cleanup. Cleanup includes report saving and stopping the app and browser.
  *
@@ -51,15 +53,19 @@
  *
  * Each entry has `id`, `kind`, `name`, `start`, `duration`, and `status` (`passed`, `failed`, or `cancelled`). Operations and steps include `phase`. Test numbers are milliseconds from that runtime's monotonic clock. Hook rows retain function names and execution order.
  *
- * Single-worker summaries include `outsideTestsDuration` when run duration is available. It covers time outside accepted test runtimes, including frame startup, reporting, and between-test inspection. Concurrent summaries instead use `coordination`: coordinator wall time stays separate from summed browser work. Its clock starts at the first registered catalog and ends after terminal draining, before report persistence.
+ * Single-worker summaries include `outsideTestsDuration` when run duration is available. It covers time outside accepted test runtimes, including frame startup, reporting, and between-test inspection. With multiple workers, `coordination` shows elapsed time separately from the sum of browser work. Its clock starts at the first registered catalog and ends after terminal draining, before report persistence.
  *
- * Worker timings show assigned execution, handoff after result acceptance, queue time for assigned requests, and remaining unassigned time. Handoff includes document retirement, project cleanup, and final completion waiting. `projectCleanupDuration` is already part of handoff; don't add it again. Unassigned time includes waiting after the last assignment.
+ * Worker timings show assigned execution, handoff after result acceptance, queue time for assigned requests, and remaining unassigned time. Handoff includes document retirement, project cleanup, and final completion waiting. `projectCleanupDuration` is already part of handoff. Don't add it again. Unassigned time includes waiting after the last assignment.
  *
  * Session timing uses its own clock and includes startup, report writing, and shutdown. It stays `running` until resources close, then is finalized atomically with a `session-timing` event. Watch and manual runs share one session across browser runs. The final report write itself is outside measured wall time. `browserCleanup.graceful` and the `browser-stopped` event show whether process cleanup was forced.
  *
  * </details>
  *
- * Each test keeps up to 500 entries; `truncated` counts omissions. A runtime that can't report has no timings, rather than invented zeros. Request labels omit queries, bodies, and headers. Keep secrets out of step and screenshot names: those appear in reports.
+ * Each test keeps up to 500 entries. `truncated` tells you how many were left out. If the test couldn’t report timings, the field is absent. Request labels leave out queries, bodies and headers. Keep secrets out of step and screenshot names because they show up in reports.
+ *
+ * ## Compare two runs
+ *
+ * In this example, one test imports 500 contacts. The import takes 1.24 seconds in the first run and 180 milliseconds in the second. That one change brings the suite from 2.39 seconds down to 1.33. In the interactive chart, select the long, flat stretch to see the slow test. Then choose **Compare runs**.
  */
 
 let freeze = (value) => Object.freeze(value);

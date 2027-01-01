@@ -13,7 +13,7 @@ import { fixtureOperationName, snapshotJson, readFixtureResponse, fixtureRequest
  * Fetch options pass through, including `credentials: 'omit'` for API setup that should not change the browser session. Same-origin cookies are included by default. Dyno owns the cancellation signal.
  *
  * @api Application.request
- * Fetch a same-origin URL using the browser session and test cancellation signal. Returns a standard Response. Use this for your app's test-only fixture endpoints; keep database factories in your project.
+ * Fetch a same-origin URL using the browser session and test cancellation signal. Returns a standard Response. Use this for your app's test-only fixture endpoints. Keep database factories in your project.
  */
 
 /**
@@ -23,7 +23,7 @@ import { fixtureOperationName, snapshotJson, readFixtureResponse, fixtureRequest
  */
 
 /**
- * Save an exact PNG of the app, excluding the reporter. Full-page and element captures are supported. Required capture fails when unavailable; explicitly optional capture can skip.
+ * Save an exact PNG of the app, excluding the reporter. Full-page and element captures are supported. Required capture fails when unavailable. Explicitly optional capture can skip.
  *
  * @api Application.screenshot
  */
@@ -41,7 +41,7 @@ import { fixtureOperationName, snapshotJson, readFixtureResponse, fixtureRequest
  */
 
 /**
- * Read the current app window. Browser APIs are available directly; use Interactor assertions for changing state.
+ * Read the current app window. Browser APIs are available directly. Use Interactor assertions for changing state.
  *
  * @api Application.window
  */
@@ -70,7 +70,7 @@ import { fixtureOperationName, snapshotJson, readFixtureResponse, fixtureRequest
  */
 
 /**
- * An explicitly optional image that could not be captured. Read `reason`; storage or provider failures still fail the test.
+ * An explicitly optional image that could not be captured. Read `reason`. Storage or provider failures still fail the test.
  *
  * @api SkippedScreenshot
  */
@@ -95,14 +95,14 @@ import { fixtureOperationName, snapshotJson, readFixtureResponse, fixtureRequest
 
 /**
  * @guide screenshots Screenshots
- * Wait for the UI you care about, then capture it:
+ * A screenshot of a loading spinner can be perfectly valid and completely useless. Check that the dashboard is ready before you capture it. If the chart loads separately, wait for its data too.
  *
  * ```js
  * await I.find('Dashboard').visible();
  * let image = await app.screenshot('dashboard', { fullPage: true });
  * ```
  *
- * Managed browsers capture the original app page with the reporter hidden. The default is a viewport image; `fullPage: true` captures the whole page without changing its configured viewport. Chromium briefly pauses app JavaScript during full-page and element captures so its temporary resize cannot reach app handlers. Queued callbacks resume afterward; CSS animation and backend work continue. The result includes `path`, `url`, dimensions, and pixel ratio. Images appear in the live reporter. Enable `reportImages` to include them in [saved reports](guide.md#saved-reports).
+ * Managed browsers capture the original app page with the reporter hidden. The default is a viewport image. `fullPage: true` captures the whole page without changing its configured viewport. Chromium briefly pauses app JavaScript during full-page and element captures so its temporary resize cannot reach app handlers. Queued callbacks resume afterward. CSS animation and backend work continue. The result includes `path`, `url`, dimensions, and pixel ratio. Images appear in the live reporter. Enable `reportImages` to include them in [saved reports](guide.md#saved-reports).
  *
  * ## Choose what to capture
  *
@@ -119,41 +119,44 @@ import { fixtureOperationName, snapshotJson, readFixtureResponse, fixtureRequest
  * });
  * ```
  *
- * Masks cover current app elements in the PNG. `maskColor` takes an opaque `#RRGGBB` color. Element capture uses the element's document bounds, including content below the fold, without scrolling or resizing. Fractional edges round outward; element capture can't combine with `fullPage` or masks.
+ * Masks cover current app elements in the PNG. `maskColor` takes an opaque `#RRGGBB` color. Element capture uses the element's document bounds, including content below the fold, without scrolling or resizing. Fractional edges round outward. Element capture can't combine with `fullPage` or masks.
  *
  * Animations and carets stay unchanged by default. With suppression enabled, finite animations finish, infinite animations pause, and temporary styles are removed afterward. Dyno waits for fonts and checks the document and dimensions, but other app work can continue. Use Interactor to choose the state first.
  *
- * Always await captures and viewport changes. They run in order; navigation, Stop, resize, or lost ownership invalidates pending captures. Leaving operations unfinished fails the test or hook.
+ * Always await captures and viewport changes. They run in order. Navigation, Stop, resize, or lost ownership invalidates pending captures. Leaving operations unfinished fails the test or hook.
  *
  * ## Manual browsers
  *
- * URL-only runs can't take screenshots. Required captures fail. Use `{ optional: true }` only when the functional test is useful without an image; Dyno returns and reports a skipped image. Provider and storage errors still fail.
+ * URL-only runs can't take screenshots. Required captures fail. Use `{ optional: true }` only when the functional test is useful without an image. Dyno returns and reports a skipped image. Provider and storage errors still fail.
  *
- * Ordinary runs keep reported source PNGs after cleanup. Interrupted runs discard unreported images, and `--repeat` removes source PNGs after each saved round. Capture metadata includes the browser/provider/version, viewport, and pixel ratio. Dyno saves attachments; your visual-comparison service owns baselines and diffs.
+ * Ordinary runs keep reported source PNGs after cleanup. Interrupted runs discard unreported images, and `--repeat` removes source PNGs after each saved round. Capture metadata includes the browser/provider/version, viewport, and pixel ratio. Dyno saves attachments. Your visual-comparison service owns baselines and diffs.
  */
 
 /**
  * @guide viewport Viewport sizing
- * Managed runs start at 1280 × 800 CSS pixels. Set `viewport` in config or change it during a test:
+ * Does the menu still open on a narrow screen? Managed runs start at 1280 × 800 CSS pixels. Set `viewport` in config for the whole suite, or resize the app for one test.
  *
  * ```js
  * await app.setViewport({ width: 390, height: 844 });
+ * await app.goto('/');
+ * await I.click('Menu');
+ * await I.find('Account settings').visible();
  * ```
  *
- * The next test restores its default size. These dimensions change desktop layout; they don't emulate touch input, a phone's OS, or its physical screen.
+ * The next test restores its default size. These dimensions change desktop layout. They don't emulate touch input, a phone's OS, or its physical screen.
  *
  * Manual runs use the actual window. A browser can't reliably resize its own tab, so a matching `app.setViewport` request succeeds and a different size fails. Fixed config dimensions must match too. Resize the window yourself or use a managed browser.
  */
 
 /**
  * @guide debugging Editing and debugging
- * Keep the app and browser running while you change tests:
+ * When a test fails locally, open the app and rerun that test as you edit. Add `--watch` to keep the app and browser running.
  *
  * ```sh
  * dyno --ui --watch
  * ```
  *
- * Edits to tests or imported helpers queue a rebuild. If a run is active, Dyno waits for it before running the latest code. A build error leaves the previous results available; fix the file to run again.
+ * Edits to tests or imported helpers queue a rebuild. If a run is active, Dyno waits for it before running the latest code. A build error leaves the previous results available. Fix the file to run again.
  *
  * Your app keeps its own hot reload. Restart Dyno after changing config or Node setup.
  *
@@ -173,9 +176,9 @@ import { fixtureOperationName, snapshotJson, readFixtureResponse, fixtureRequest
  *
  * ## Type-check your tests
  *
- * Dyno transpiles TypeScript without checking it. Run your project's `tsc --noEmit`, using `moduleResolution: "Bundler"` for browser tests; Interactor's declarations don't currently support strict NodeNext checking. JavaScript editors use the same included types.
+ * Dyno transpiles TypeScript without checking it. Run your project's `tsc --noEmit`, using `moduleResolution: "Bundler"` for browser tests. Interactor's declarations don't currently support strict NodeNext checking. JavaScript editors use the same included types.
  *
- * To type values from Node setup, extend `Fixtures` in your project:
+ * Extend `Fixtures` in your project to give your editor the types for data returned by Node setup.
  *
  * ```ts
  * import '@dyno-test/dyno';
@@ -409,7 +412,7 @@ function maskRectangles(elements, document, policy, metrics) {
 }
 
 /**
- * Call a named fixture in this worker's app process. Connect the fixture controller through `beforeExecution`; Dyno handles access, JSON limits, cancellation, and timing. Omitted input means `null`. Calls never retry or follow redirects, and cancellation can't undo committed writes. Await every call before the test or hook ends.
+ * Call a named fixture in this worker's app process. Connect the fixture controller through `beforeExecution`. Dyno handles access, JSON limits, cancellation, and timing. Omitted input means `null`. Calls never retry or follow redirects, and cancellation can't undo committed writes. Await every call before the test or hook ends.
  *
  * @api Application.fixture
  */

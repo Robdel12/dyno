@@ -1,7 +1,7 @@
 /**
  * Run one user workflow in the browser.
  *
- * Declare it inside a named `describe`. Await every action and assertion so a passing test means the work finished. `test.only` focuses local work; `test.skip` keeps an unfinished case visible. CI rejects focused tests by default.
+ * Declare it inside a named `describe`. Await every action and assertion so a passing test means the work finished. `test.only` focuses local work. `test.skip` keeps an unfinished case visible. CI rejects focused tests by default.
  *
  * @example
  * ```js
@@ -21,7 +21,7 @@
  */
 
 /**
- * Group tests and hooks under a name. Suites can nest. Definitions must be synchronous; put asynchronous work in hooks or tests. `.only` focuses a suite and `.skip` reports its descendants as skipped.
+ * Group tests and hooks under a name. Suites can nest. Definitions must be synchronous. Put asynchronous work in hooks or tests. `.only` focuses a suite and `.skip` reports its descendants as skipped.
  *
  * @api describe
  */
@@ -63,29 +63,11 @@
  */
 
 /**
- * @guide suites Suites and selection
- * Give each group of workflows a name with `describe`. Keep its setup and cleanup there too:
+ * @guide participants Test two people together
  *
- * ```js
- * import { describe, test, beforeEach } from '@dyno-test/dyno';
+ * If a visitor sends a message, can the support agent see it without refreshing? Leave the inbox open in the first window. Use `session()` to open a visitor with separate cookies and storage. This example assumes your setup signs in the agent and connects both people to the same conversation.
  *
- * describe('Authentication', () => {
- *   beforeEach(async ({ app }) => {
- *     await app.goto('/login');
- *   });
- *
- *   test('opens registration', async ({ I }) => {
- *     await I.click('Create account');
- *     await I.find('Start testing UI changes').visible();
- *   });
- * });
- * ```
- *
- * Every test and hook belongs inside a `describe`. You can nest suites or have several at the top level. Suite definitions are synchronous; put async work in hooks or tests.
- *
- * ## Test two people together
- *
- * For a live conversation, keep the agent in the main window and open a visitor with `session()`. Register the visitor’s work at module scope. Each step inside that function runs in the visitor’s browser.
+ * Define the visitor’s actions with `workflow()` at the top of the file. The visitor runs the whole function in their browser. Only the workflow name, input and result travel between windows.
  *
  * ```js
  * import { describe, test, workflow } from '@dyno-test/dyno';
@@ -106,17 +88,47 @@
  * });
  * ```
  *
- * Pass data explicitly. A workflow loads its own copy of the test module, so it can't close over the test’s variables. Each participant gets the same project fixtures and backend. Hooks run once in the primary window. All participants share the test deadline.
+ * ## What the windows share
  *
- * Use `await visitor.tab('Another tab')` for the same visitor or `await session('Second inbox', { share: true })` for the same agent. Grant clipboard permissions from the session’s first window. Use `await visitor.close()` to test someone leaving early.
+ * Pass plain JSON to `run()` and return plain JSON or nothing. Await each workflow before starting another in the same window. A workflow loads its own copy of the test module, so it can't close over the test’s variables. Each participant gets the same project fixtures and backend. Hooks run once in the primary window. All participants share the test deadline.
+ *
+ * ## Open another tab
+ *
+ * Use `await visitor.tab('Another tab')` for the same visitor or `await session('Second inbox', { share: true })` for the same agent. Tabs share cookies and local storage. Each has its own session storage and can resize independently. Grant clipboard permissions from the session’s first window. Use `await visitor.close()` to test someone leaving early.
+ *
+ * ## Debug a conversation
+ *
+ * Call `app.pause()` from the primary test in `--ui` mode. A failure names the participant so you can tell which side to investigate.
  *
  * Participants require a managed browser. A test can have up to eight additional windows open, each with a unique name. Manual runs that call `session()` fail with an explanation.
+ */
+
+/**
+ * @guide suites Suites and selection
+ * Group related workflows with `describe`. If every test starts on the login page, open it in `beforeEach`. Leave the steps that explain the behavior in the test.
+ *
+ * ```js
+ * import { describe, test, beforeEach } from '@dyno-test/dyno';
+ *
+ * describe('Authentication', () => {
+ *   beforeEach(async ({ app }) => {
+ *     await app.goto('/login');
+ *   });
+ *
+ *   test('opens registration', async ({ I }) => {
+ *     await I.click('Create account');
+ *     await I.find('Start testing UI changes').visible();
+ *   });
+ * });
+ * ```
+ *
+ * Every test and hook belongs inside a `describe`. You can nest suites or have several at the top level. Suite definitions are synchronous. Put async work in hooks or tests.
  *
  * ## Set up and clean up
  *
  * `beforeEach` runs from the outer suite inward. `afterEach` runs from the inner suite outward, including after failure for suites the test entered. Cleanup gets fresh APIs and its own budget, so one failed assertion doesn't use up the cleanup time.
  *
- * Each test starts with fresh app and test documents. Cookies, browser storage, service workers and backend records persist. Reset those through your app's fixtures and hooks; use Node teardown for resources that outlive a test. [Configuration](guide.md#configure-your-project) covers that setup.
+ * Each test starts with fresh app and test documents. Cookies, browser storage, service workers and backend records persist. Reset those through your app's fixtures and hooks. Use Node teardown for resources that outlive a test. [Configuration](guide.md#configure-your-project) covers that setup.
  *
  * ## Run just what you're editing
  *

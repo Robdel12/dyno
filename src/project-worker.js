@@ -41,7 +41,7 @@
  */
 
 /**
- * JSON data returned by beforeExecution. Fixtures extend static values without replacing keys; the optional transport binds app.fixture to this execution only.
+ * JSON data returned by beforeExecution. Fixtures extend static values without replacing keys. The optional transport binds app.fixture to this execution only.
  *
  * @api ExecutionPreparation
  */
@@ -65,14 +65,14 @@
  */
 
 /**
- * Private app resources for one worker: server overrides, environment, browser-visible fixtures, execution preparation, drain and cleanup. Share immutable build output; isolate mutable databases, queues, files and sessions.
+ * Private app resources for one worker: server overrides, environment, browser-visible fixtures, execution preparation, drain and cleanup. Share immutable build output. Isolate mutable databases, queues, files and sessions.
  *
  * @api ProjectWorker
  */
 
 /**
  * @api ProjectWorker.drain
- * Stop new work from this test and wait for its backend work to finish after Dyno retires the document. The final app may stay open for inspection; drain its backend work anyway. Honor cancellation. A failure ends the run and saves accepted results, so teardown must still be safe.
+ * Stop new work from this test and wait for its backend work to finish after Dyno retires the document. The final app may stay open for inspection. Drain its backend work anyway. Honor cancellation. A failure ends the run and saves accepted results, so teardown must still be safe.
  */
 
 /**
@@ -82,26 +82,26 @@
  */
 
 /**
- * The value returned by the Node setup module. One setup owns CLI-session resources; each worker owns its private app state.
+ * The value returned by the Node setup module. One setup owns CLI-session resources. Each worker owns its private app state.
  *
  * @api ProjectSetup
  */
 
 /**
- * Create private resources for a worker. Required for concurrent managed runs; manual runs use one worker. Register releases with `onCleanup` as you go so a setup failure also cleans up.
+ * Create private resources for a worker. Required for concurrent managed runs. Manual runs use one worker. Register releases with `onCleanup` as you go so a setup failure also cleans up.
  *
  * @api ProjectSetup.createWorker
  */
 
 /**
  * @guide concurrency Concurrent runs
- * Start with one worker, the default. Once your app has isolated test resources, try `dyno --workers 4` and compare [run times](guide.md#understand-where-time-goes). More tabs don't make a shared database safe.
+ * Start with one worker. Before you add a second, ask what happens if one test deletes the contact another test is editing. Give each worker its own data first, then try `npx dyno --workers 4` and [compare run times](guide.md#understand-where-time-goes).
  *
- * Dyno uses one managed browser with private worker contexts, gateways, and app resources. Tests keep their hooks and fresh documents; the reporter combines results in catalog order. Manual runs use one worker; explicitly combining `--manual --workers 4` fails.
+ * Dyno uses one managed browser with private worker contexts, gateways, and app resources. Tests keep their hooks and fresh documents. The reporter combines results in catalog order. Manual runs use one worker. Explicitly combining `--manual --workers 4` fails.
  *
  * ## Give each worker its own resources
  *
- * Return `createWorker` from Node setup:
+ * Return `createWorker` from Node setup so each worker can start its own copy of the app.
  *
  * ```js
  * import { prepareBuild, startTestProject } from './support/project.js';
@@ -115,15 +115,15 @@
  * }
  * ```
  *
- * These helpers belong to your project. `worker` has a string `id` and numeric `index`. Each call returns `{ webServer, env, fixtures, beforeExecution, drain, teardown }`, overriding setup defaults. Share immutable build output; keep databases, queues, files, and mutable app state private. A deliberately stateless app can share a server.
+ * These helpers belong to your project. `worker` has a string `id` and numeric `index`. Each call returns `{ webServer, env, fixtures, beforeExecution, drain, teardown }`, overriding setup defaults. Share immutable build output. Keep databases, queues, files, and mutable app state private. A deliberately stateless app can share a server.
  *
- * If setup starts the server, return its URL with `command: undefined` and `reuseExistingServer: true`. Register each resource's cleanup with `onCleanup` before starting the next step. Callbacks run once in reverse order, even if setup fails. Register them before the factory returns. A returned `teardown` joins the same stack; don't register it twice. Worker teardown runs before shared teardown.
+ * If setup starts the server, return its URL with `command: undefined` and `reuseExistingServer: true`. Register each resource's cleanup with `onCleanup` before starting the next step. Callbacks run once in reverse order, even if setup fails. Register them before the factory returns. A returned `teardown` joins the same stack. Don't register it twice. Worker teardown runs before shared teardown.
  *
  * The frozen `session.id` stays the same across workers and watch reruns. Include it with the worker ID in private resource names so simultaneous Dyno sessions stay separate. This setup works with one worker too.
  *
  * ## Protect shared resources
  *
- * Declare resources such as the OS clipboard before execution:
+ * If two tests write to the OS clipboard, declare that shared resource so they run one at a time.
  *
  * ```js
  * test('copies a token', async ({ I }) => {
@@ -131,7 +131,7 @@
  * }, { resources: ['clipboard'] });
  * ```
  *
- * Dyno reserves these resources together until it retires the document and finishes project cleanup. Other tests can continue if their resources are free. Global Pause stops new assignments at test boundaries; `app.pause()` holds only its worker. Stop or worker loss saves accepted results and images, drains, and closes the run. Dyno doesn't automatically retry tests or workers.
+ * Dyno reserves these resources together until it retires the document and finishes project cleanup. Other tests can continue if their resources are free. Global Pause stops new assignments at test boundaries. `app.pause()` holds only its worker. Stop or worker loss saves accepted results and images, drains, and closes the run. Dyno doesn't automatically retry tests or workers.
  *
  * ## Randomize order
  *
@@ -148,7 +148,7 @@
  * dyno --replay .dyno/reports/<run-id>/schedule.json
  * ```
  *
- * `schedule.json` records assignments and completion order. Replay restores worker queues and count, not network or timer interleaving. The bundle fingerprint and catalog must match; an explicit `--workers` must match too. Selection flags, seeds, and `--watch` can't combine with replay.
+ * `schedule.json` records assignments and completion order. Replay restores worker queues and count, not network or timer interleaving. The bundle fingerprint and catalog must match. An explicit `--workers` must match too. Selection flags, seeds, and `--watch` can't combine with replay.
  *
  * A completed schedule replays its full selection. An interrupted one replays attempted tests, including the unfinished assignment, and reports omitted unassigned tests. Those tests never count as passed. App code outside the test bundle, backend data, and application randomness remain yours to control. The last app stays available until shutdown, which is recorded in `session.json`.
  */

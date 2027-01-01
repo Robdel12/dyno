@@ -4,6 +4,7 @@ import { cp, glob, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sourceDocs, documentedTypes } from './source.js';
+import { settings } from './settings.js';
 import { guideOrder } from '../navigation.js';
 import { tachometer } from '../../src/browser/dyno-chart.js';
 
@@ -17,7 +18,7 @@ let write = async (path, text) => {
 };
 export async function generate() {
   let files = [];
-  for await (let path of glob(['src/**/*.js', 'examples/vizzly/dyno.config.js'], { cwd: root }))
+  for await (let path of glob('src/**/*.js', { cwd: root }))
     files.push({ path, text: await read(path) });
   let { api, guides } = sourceDocs(files.sort((a, b) => a.path.localeCompare(b.path)));
   let output = join(site, 'src/content/docs');
@@ -32,7 +33,7 @@ export async function generate() {
   for (let key of requiredGuides) if (!guides.has(key)) throw new Error(`Missing source guide ${key}.`);
   for (let key of guides.keys()) if (!requiredGuides.includes(key)) throw new Error(`Add guide ${key} to guideOrder.`);
   let overview = guides.get('overview');
-  let markdown = `# Using Dyno\n\n${overview.body.split('\n\n').slice(0, 2).join('\n\n')}\n`;
+  let markdown = `# Using Dyno\n\n${overview.body}\n`;
   let anchors = new Map();
   let slug = heading => heading.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-');
   for (let key of guideOrder) {
@@ -40,12 +41,12 @@ export async function generate() {
     anchors.set(slug(guide.title), `guides/${key}/`);
     for (let [, heading] of guide.body.matchAll(/^#{2,3} (.+)$/gm)) anchors.set(slug(heading), `guides/${key}/#${slug(heading)}`);
   }
-  let base = process.env.DYNO_DOCS_BASE ?? '/dyno/next/';
+  let { version, base } = settings();
   function links(body) {
     return body.replace(/\]\(([^)]+)\)/g, (match, href) => {
       let [file, hash] = href.split('#');
       file = file.replace(/^(?:\.\.\/)?docs\//, '');
-      let route = { 'api.md': 'api/readme/', 'guide.md': 'guides/getting-started/', 'browsers.md': 'guides/browsers/', 'architecture.md': 'contributing/architecture/', 'design.md': 'contributing/design/', 'ci.md': 'contributing/ci/', 'documentation.md': 'contributing/documentation/' }[file];
+      let route = { 'https://robdel12.github.io/dyno/next/llms.txt': 'llms.txt', 'api.md': 'api/readme/', 'guide.md': 'guides/getting-started/', 'browsers.md': 'guides/browsers/' }[file];
       if (file.startsWith('api/')) route = file;
       if ((!file || file === 'guide.md') && anchors.has(hash)) route = anchors.get(hash);
       else if (hash && route) route += `#${hash}`;
@@ -61,26 +62,23 @@ export async function generate() {
   // Frontmatter is written as JSON, which is valid YAML.
   let page = async (path, frontmatter, body) => write(join(output, `${path}.md`), `---\n${JSON.stringify(frontmatter, null, 2)}\n---\n\n${links(body)}\n`);
   let action = (text, route, variant) => ({ text, link: base + route, variant });
-  await page('index', { title: overview.title, template: 'splash', hero: {
-    tagline: 'Dyno runs your tests inside the browser, right next to your app, and plots every run as it happens.',
-    actions: [action('Write your first test', 'guides/getting-started/', 'primary'), action('Read the API', 'api/readme/', 'secondary')],
-  } }, overview.body);
+  await page('index', { title: overview.title }, overview.body);
   // Starlight renders this entry at /404. Its build warns that [...slug] also lists it; the /404 route wins.
-  await page('404', { title: 'Not on the sheet', template: 'splash', pagefind: false, hero: {
+  await page('404', { title: 'Page not found', template: 'splash', pagefind: false, hero: {
     tagline: "This page isn't part of these docs. Search for it, or start from the top.",
-    image: { html: `<figure class="stalled">${tachometer({ phase: 'connecting', progress: 0 })}<figcaption>The needle hasn't moved. Nothing ran here.</figcaption></figure>` },
+    image: { html: `<figure class="stalled">${tachometer({ phase: 'connecting', progress: 0 })}<figcaption>Check the URL or try another version.</figcaption></figure>` },
     actions: [action('Back to the docs', '', 'primary')],
   } }, '');
   for (let key of guideOrder) {
     let { title, body } = guides.get(key);
     markdown += `\n## ${title}\n\n${body.replace(/^(#{2,5}) /gm, '#$1 ')}\n`;
+    if (key === 'getting-started' && version !== 'next')
+      body = body.replace('github:Robdel12/dyno', `@dyno-test/dyno@${version.slice(1)}`);
     await page(`guides/${key}`, { title }, body);
   }
-  for (let [path, target] of [['docs/browsers.md', 'guides/browsers'], ['docs/architecture.md', 'contributing/architecture'], ['docs/design.md', 'contributing/design'], ['docs/ci.md', 'contributing/ci'], ['docs/documentation.md', 'contributing/documentation'], ['vision.md', 'contributing/vision']]) {
-    let [heading, ...body] = (await read(path)).split('\n');
-    await page(target, { title: heading.replace(/^# /, '') }, body.join('\n'));
-  }
-  await page('example', { title: 'A complete test' }, `This is the demo test we run in CI. Copy the pattern and change the workflow for your app.\n\n\`\`\`js\n${(await read('examples/demo/tests/contact.test.js')).trim()}\n\`\`\`\n`);
+  let [heading, ...browserGuide] = (await read('docs/browsers.md')).split('\n');
+  await page('guides/browsers', { title: heading.slice(2) }, browserGuide.join('\n'));
+  await page('example', { title: 'A complete test' }, `The first test submits a name and waits for the server’s response to show up on the page. The second opens the form again and checks its starting state. The demo resets the form on every page load. If your app remembers a draft, your setup needs to clear it.\n\nTry it with the [demo app](../examples/demo). From the root of a Dyno checkout with dependencies and Chromium installed, run the following command.\n\n\`\`\`sh\nnode bin/dyno.js --config examples/demo/dyno.config.js --ui\n\`\`\`\n\n\`\`\`js\n${(await read('examples/demo/tests/contact.test.js')).trim()}\n\`\`\`\n`);
   let cli = guides.get('cli').body + '\n';
   for (let command of ['', 'run', 'init', 'doctor', 'browsers', 'install']) {
     let { stdout } = await exec(process.execPath, [join(root, 'bin/dyno.js'), ...(command ? [command] : []), '--help'], { cwd: root });
@@ -88,7 +86,7 @@ export async function generate() {
   }
   await page('cli', { title: 'Commands and flags' }, cli);
   await write(join(site, '.generated/overview.md'), links(guides.get('api-overview').body) + '\n');
-  let reference = '# API reference\n\n' + guides.get('api-overview').body.replace(/\[([^\]]+)\]\(api\/[^)]+\)/g, '`$1`') + '\n\nSignatures: [browser types](../types/index.d.ts), [configuration](../types/config.d.ts), [app-process fixtures](../types/fixtures.d.ts). See the [guide](guide.md) for examples.\n';
+  let reference = '# API reference\n\n' + guides.get('api-overview').body.replace(/\[([^\]]+)\]\(api\/[^)]+\)/g, '`$1`') + '\n\nSee the signatures for [browser tests](../types/index.d.ts), [configuration](../types/config.d.ts), [fixtures](../types/fixtures.d.ts) and [coverage](../types/coverage.d.ts). See the [guide](guide.md) for examples.\n';
   let groups = [
     ['Tests and hooks', ['src/browser/registry.js', 'src/browser/index.js', 'src/suite.js']],
     ['Interactors', ['src/browser/interactor.js']],

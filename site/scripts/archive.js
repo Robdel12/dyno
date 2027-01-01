@@ -86,6 +86,7 @@ export async function assemble({ next, archives, output }) {
     let releases = versions.filter(entry => entry.version !== 'next').sort((a, b) => b.version.localeCompare(a.version, 'en', { numeric: true }));
     let latest = releases.find(entry => !entry.version.includes('-')) ?? versions[0];
     await writeFile(join(output, 'versions.json'), JSON.stringify({ schemaVersion: 1, latest: latest.version, versions: [versions[0], ...releases] }, null, 2) + '\n');
+    await cp(join(output, latest.version, 'llms.txt'), join(output, 'llms.txt'));
     let links = [versions[0], ...releases].map(entry => `<li><a href="${entry.path}">${entry.version === 'next' ? 'Next (unreleased)' : entry.version}</a></li>`).join('\n');
     await writeFile(join(output, 'index.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Dyno documentation</title><meta http-equiv="refresh" content="0;url=${latest.path}"><h1>Dyno documentation</h1><p><a href="${latest.path}">Read the ${latest.version} docs</a></p><ul>${links}</ul></html>\n`);
     await writeFile(join(output, '.nojekyll'), '');

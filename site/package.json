@@ -10,6 +10,7 @@
     "archive": "node scripts/archive.js"
   },
   "dependencies": {
+    "@astrojs/markdown-satteri": "0.4.6",
     "@astrojs/starlight": "0.42.8",
     "astro": "7.4.5",
     "starlight-typedoc": "0.23.2",

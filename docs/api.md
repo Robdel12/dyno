@@ -1,16 +1,24 @@
 <!-- Generated from source JSDoc. Run npm --prefix site run generate -- --write-markdown. -->
 # API reference
 
-Write tests with browser APIs and set up app resources in Node. This reference covers arguments, return values, and browser support. Start with the [first test guide](guide.md#write-your-first-test) if you're setting up a project.
+Most tests need two imports from `@dyno-test/dyno`, `describe` and `test`. Put your test inside a suite. Dyno passes a `TestContext` to the test and its hooks.
 
-- `describe` and `test` organize your tests.
-- `TestContext` has the values passed to tests and hooks.
-- `Application` handles navigation, requests, screenshots, and browser access.
-- `defineInteractor` creates reusable component actions and assertions.
-- `Config` sets up your app server and test run.
-- `ProjectSetup` prepares shared and private worker resources.
+## In the browser
 
-Signatures: [browser types](../types/index.d.ts), [configuration](../types/config.d.ts), [app-process fixtures](../types/fixtures.d.ts). See the [guide](guide.md) for examples.
+- `Application` is the `app` you use to navigate, make requests, take screenshots and inspect the page.
+- `Interactor` is the `I` you use to find controls and check results. `defineInteractor` lets you name actions your team repeats.
+- `workflow` runs a named task in a `participant` window. Use it for a second person or another tab.
+- `NativeBrowser` handles browser behavior such as real Tab navigation and CSS hover.
+
+## In Node
+
+- `Config` describes your app and run options. `ProjectSetup` prepares data and resources before a run.
+- `Fixture helpers` connect browser tests to the factories in your app.
+- `Coverage helpers` add counters to your app build so you can see which code ran.
+
+If you’re setting up a project, [write your first test](guide.md#write-your-first-test) first.
+
+See the signatures for [browser tests](../types/index.d.ts), [configuration](../types/config.d.ts), [fixtures](../types/fixtures.d.ts) and [coverage](../types/coverage.d.ts). See the [guide](guide.md) for examples.
 
 ## Tests and hooks
 
@@ -30,10 +38,10 @@ Signatures: [browser types](../types/index.d.ts), [configuration](../types/confi
 | `TestContext.signal` | Cancellation for this test or hook. Cleanup receives a fresh signal and its own budget. |
 | `TestContext.test` | The current test’s stable ID, file, suite path, name and declared resources. |
 | `TestContext` | The values you receive in a test or hook. Use `app` for navigation and browser access, `I` for interaction, and `step` to name work in reports. |
-| `TestContext.step` | Name meaningful work in the timing report. Await it; it returns the callback’s value and preserves its error. Use it in hooks too. Keep secrets out of step names. |
+| `TestContext.step` | Name meaningful work in the timing report. Await it. It returns the callback’s value and preserves its error. Use it in hooks too. Keep secrets out of step names. |
 | `Fixtures` | Browser-visible JSON-safe values from project setup. Extend this interface in your app to type fixture IDs and paths. Never put production credentials in fixtures. |
 | `test` | Run one user workflow in the browser. |
-| `describe` | Group tests and hooks under a name. Suites can nest. Definitions must be synchronous; put asynchronous work in hooks or tests. `.only` focuses a suite and `.skip` reports its descendants as skipped. |
+| `describe` | Group tests and hooks under a name. Suites can nest. Definitions must be synchronous. Put asynchronous work in hooks or tests. `.only` focuses a suite and `.skip` reports its descendants as skipped. |
 | `beforeEach` | Prepare each test in this suite and its descendants. Outer hooks run first. Register the hook inside its owning `describe`. |
 | `afterEach` | Clean up each entered suite, including after failure. Inner hooks run first, with fresh APIs and a separate cleanup budget. Keep run-wide cleanup in Node setup teardown. |
 | `TestFunction` | Declare, focus or skip a test. A skipped test can omit its callback and supply `{ reason: "Waiting for billing" }`. |
@@ -47,14 +55,14 @@ Signatures: [browser types](../types/index.d.ts), [configuration](../types/confi
 | API | Use |
 | --- | --- |
 | `Interactor` | An Interactor.js instance rooted in the app’s current document. Dyno adds app-aware events, independent scopes, file inputs and explicit native actions. Use the test’s `I` as your root. Actions are awaitable and support `.then` chaining. Interactor.js handles selectors, waiting for the UI, and assertions. |
-| `Interactor.scope` | Bind an independent root that resolves again after navigation. Create scopes before chaining; a missing root fails instead of searching elsewhere. |
+| `Interactor.scope` | Bind an independent root that resolves again after navigation. Create scopes before chaining. A missing root fails instead of searching elsewhere. |
 | `Interactor.fill` | Replace an editable input or textarea value and dispatch input/change events. Empty strings and numeric inputs work. Use upstream `type` when individual keystrokes matter. |
 | `Interactor.upload` | Select files and dispatch input/change events. Pass no files to clear the selection. File bytes can come from a project fixture endpoint. |
-| `Interactor.nativePress` | Send a real key to the focused app element when browser defaults matter, such as Tab navigation. Requires managed keyboard support. Use upstream `press` for app-defined keyboard handlers; it runs directly in the browser. |
+| `Interactor.nativePress` | Send a real key to the focused app element when browser defaults matter, such as Tab navigation. Requires managed keyboard support. Use upstream `press` for app-defined keyboard handlers. It runs directly in the browser. |
 | `Interactor.nativeMove` | Move the native pointer in app viewport coordinates. Useful for moving away from a hovered element. |
 | `Interactor.nativeHover` | Move the native pointer over the resolved element. An optional position is relative to its bounding box in CSS pixels. |
 | `defineInteractor` | Define reusable component actions and assertions. Keep definitions in your app’s test support or beside the component, then bind them to the test’s `I`. Share definitions, never bound instances. |
-| `UploadFile` | A browser file input fixture. `bytes` accepts a string, Blob or other BlobPart; `name` is the filename and `type` is an optional MIME type. |
+| `UploadFile` | A browser file input fixture. `bytes` accepts a string, Blob or other BlobPart. `name` is the filename and `type` is an optional MIME type. |
 | `CustomInteractor` | The app-aware Interactor plus your named actions and assertions. Bind it inside each test so scopes and cancellation belong to that execution. |
 | `InteractorContext` | Interactor.js’s action/assertion context, available to custom definitions. Keep DOM access inside the supplied context. |
 
@@ -66,19 +74,19 @@ Signatures: [browser types](../types/index.d.ts), [configuration](../types/confi
 | `Application.goto` | Navigate to a same-origin app path and wait for its document bridge. Then use Interactor to wait for the UI you care about. |
 | `Application.request` | Fetch options pass through, including `credentials: 'omit'` for API setup that should not change the browser session. Same-origin cookies are included by default. Dyno owns the cancellation signal. |
 | `Application.setViewport` | Resize the actual managed viewport and wait for layout. Each dimension must be 1–16384 CSS pixels. Manual runs require the requested dimensions to already match. |
-| `Application.screenshot` | Save an exact PNG of the app, excluding the reporter. Full-page and element captures are supported. Required capture fails when unavailable; explicitly optional capture can skip. |
+| `Application.screenshot` | Save an exact PNG of the app, excluding the reporter. Full-page and element captures are supported. Required capture fails when unavailable. Explicitly optional capture can skip. |
 | `Application.pause` | Open the reporter and suspend the execution deadline until Continue. Requires `--ui` or `--manual`. Call this in the primary test or its setup. App timers and network work keep running. |
 | `Application.document` | Read the current app document after navigation is ready. Resolve elements again after navigation. |
-| `Application.window` | Read the current app window. Browser APIs are available directly; use Interactor assertions for changing state. |
+| `Application.window` | Read the current app window. Browser APIs are available directly. Use Interactor assertions for changing state. |
 | `Application.native` | Use managed browser features such as native input and permissions. Required operations fail when unsupported. |
 | `Viewport` | App viewport dimensions in CSS pixels. Resizing changes the real viewport, so responsive layouts behave normally. |
 | `BrowserIdentity` | The managed browser and provider recorded with a screenshot. This identifies the capture environment, not a simulated device. |
 | `CapturedScreenshot` | Saved PNG metadata, including the file path, image dimensions, pixel ratio, viewport and capture policy. Use the path from Node to publish an image to your visual service. |
-| `SkippedScreenshot` | An explicitly optional image that could not be captured. Read `reason`; storage or provider failures still fail the test. |
+| `SkippedScreenshot` | An explicitly optional image that could not be captured. Read `reason`. Storage or provider failures still fail the test. |
 | `Screenshot` | A captured PNG or an explicitly skipped optional image. Check `status` before consuming the path. |
 | `ScreenshotRenderingOptions` | Capture policy. Animations default to `allow`, caret to `initial`, and masks to opaque `#ff00ff`. Optional capture skips only when the capability is unavailable. |
 | `ScreenshotOptions` | Choose a viewport, full-page or element capture. Element capture cannot combine with `fullPage` or `mask`. Masks use elements from the current app document. |
-| `Application.fixture` | Call a named fixture in this worker's app process. Connect the fixture controller through `beforeExecution`; Dyno handles access, JSON limits, cancellation, and timing. Omitted input means `null`. Calls never retry or follow redirects, and cancellation can't undo committed writes. Await every call before the test or hook ends. |
+| `Application.fixture` | Call a named fixture in this worker's app process. Connect the fixture controller through `beforeExecution`. Dyno handles access, JSON limits, cancellation, and timing. Omitted input means `null`. Calls never retry or follow redirects, and cancellation can't undo committed writes. Await every call before the test or hook ends. |
 
 ## Managed capabilities
 
@@ -97,13 +105,13 @@ Signatures: [browser types](../types/index.d.ts), [configuration](../types/confi
 | `NativeBrowser.setReducedMotion` | Change the managed browser’s reduced-motion preference. |
 | `NativeBrowser.consoleMessages` | Read recent browser console messages without evaluating objects in the app. |
 | `NativeBrowser.withDialog` | Handle a dialog opened by the callback, then remove the handler. Optionally check its exact message or supply prompt `text`. Returns the callback result. |
-| `NativeCapabilities` | Check support before a browser-specific workflow. Virtual authenticators and app offline require Chromium; clipboard permission support varies by engine. Manual URL runs have no native capabilities. |
+| `NativeCapabilities` | Check support before a browser-specific workflow. Virtual authenticators and app offline require Chromium. Clipboard permission support varies by engine. Manual URL runs have no native capabilities. |
 | `NativePoint` | A point in CSS pixels. Pointer moves and drags use viewport coordinates. Hover positions use the element’s bounding box. |
 | `NativeHoverOptions` | Optionally choose a point inside the target element. Without it, Dyno chooses a visible point that receives pointer input. |
 | `NativeDialogOptions` | Accept or dismiss the next dialog opened by the callback. Optionally require a message and supply prompt text. |
 | `NativeConsoleMessage` | A captured console entry with its sequence ID, type and text. |
 | `NativeBrowser.setColorScheme` | Choose the app system color scheme: light, dark, or no-preference. Cleanup restores the original preference. |
-| `NativeBrowser.blockExternalRequests` | Block app-page HTTP requests outside the gateway origin. Data and blob URLs remain available. Does not cover service workers or WebSockets; resets between tests. |
+| `NativeBrowser.blockExternalRequests` | Block app-page HTTP requests outside the gateway origin. Data and blob URLs remain available. Does not cover service workers or WebSockets. Resets between tests. |
 | `NativeBrowser.blockedRequests` | Read an immutable list of up to 1,000 recent URLs blocked by the external-request guard. |
 
 ## Timings
@@ -126,31 +134,31 @@ Signatures: [browser types](../types/index.d.ts), [configuration](../types/confi
 | `ProjectWorkerContext` | Setup inputs plus this worker's immutable string ID and numeric index. Include the session ID in resource names to keep simultaneous runs separate. |
 | `ProjectExecution` | The run, worker, and execution IDs, selected test, and cancellation signal. Preparation and cleanup get separate signals. |
 | `FixtureTransport` | The same-origin fixture path and access token for one execution, created by the fixture control helper. Private control credentials stay in Node. |
-| `ExecutionPreparation` | JSON data returned by beforeExecution. Fixtures extend static values without replacing keys; the optional transport binds app.fixture to this execution only. |
+| `ExecutionPreparation` | JSON data returned by beforeExecution. Fixtures extend static values without replacing keys. The optional transport binds app.fixture to this execution only. |
 | `ProjectWorker.env` | Environment values added to this worker’s app process. |
 | `ProjectWorker.fixtures` | JSON-safe IDs, paths and other values supplied to browser tests. |
 | `ProjectWorker.webServer` | Override the app command, URL or readiness settings for this worker. |
-| `ProjectWorker` | Private app resources for one worker: server overrides, environment, browser-visible fixtures, execution preparation, drain and cleanup. Share immutable build output; isolate mutable databases, queues, files and sessions. |
-| `ProjectWorker.drain` | Stop new work from this test and wait for its backend work to finish after Dyno retires the document. The final app may stay open for inspection; drain its backend work anyway. Honor cancellation. A failure ends the run and saves accepted results, so teardown must still be safe. |
+| `ProjectWorker` | Private app resources for one worker: server overrides, environment, browser-visible fixtures, execution preparation, drain and cleanup. Share immutable build output. Isolate mutable databases, queues, files and sessions. |
+| `ProjectWorker.drain` | Stop new work from this test and wait for its backend work to finish after Dyno retires the document. The final app may stay open for inspection. Drain its backend work anyway. Honor cancellation. A failure ends the run and saves accepted results, so teardown must still be safe. |
 | `ProjectWorker.teardown` | Release resources acquired by this worker. Setup teardown runs once after all workers close. |
-| `ProjectSetup` | The value returned by the Node setup module. One setup owns CLI-session resources; each worker owns its private app state. |
-| `ProjectSetup.createWorker` | Create private resources for a worker. Required for concurrent managed runs; manual runs use one worker. Register releases with `onCleanup` as you go so a setup failure also cleans up. |
+| `ProjectSetup` | The value returned by the Node setup module. One setup owns CLI-session resources. Each worker owns its private app state. |
+| `ProjectSetup.createWorker` | Create private resources for a worker. Required for concurrent managed runs. Manual runs use one worker. Register releases with `onCleanup` as you go so a setup failure also cleans up. |
 
 ## App-process fixtures
 
 | API | Use |
 | --- | --- |
 | `defineFixtureOperations` | Compose named app operations without changing their definitions. Duplicate names fail immediately. |
-| `createFixtureController` | Control fixture access for one app worker. Operations receive `(context, input, execution)`; reset and drain receive `(context, execution)`. Execution has IDs and an abort signal. For reset support, the controller immediately pauses app requests when created. |
-| `createFixtureHttpHandler` | Handle fixed POST begin/call/drain routes in an outer Node listener. Returns false outside its path. Keep this handler reachable while the app is paused; the control token never belongs in browser fixtures. |
-| `connectFixtureControl` | Connect Node worker callbacks to the app's fixed fixture protocol. Calls never retry or follow redirects. `begin` returns execution fixtures and a same-origin browser binding; `drain` returns no browser data. |
+| `createFixtureController` | Control fixture access for one app worker. Operations receive `(context, input, execution)`. Reset and drain receive `(context, execution)`. Execution has IDs and an abort signal. For reset support, the controller immediately pauses app requests when created. |
+| `createFixtureHttpHandler` | Handle fixed POST begin/call/drain routes in an outer Node listener. Returns false outside its path. Keep this handler reachable while the app is paused. The control token never belongs in browser fixtures. |
+| `connectFixtureControl` | Connect Node worker callbacks to the app's fixed fixture protocol. Calls never retry or follow redirects. `begin` returns execution fixtures and a same-origin browser binding. `drain` returns no browser data. |
 | `JsonValue` | Plain JSON accepted by fixture operations: finite numbers, strings, booleans, null, dense arrays and plain records. Runtime validation rejects custom serializers and values JSON would silently drop. |
 | `FixtureIdentity` | Run, worker and execution identity supplied by Dyno's coordinator. |
 | `FixtureScope` | Execution identity plus its short-lived browser operation capability. Never reuse it across tests or log its token. |
 | `FixtureExecution` | Explicit operation identity and cancellation signal. App dependencies arrive separately through the controller context. |
-| `FixtureHold` | A pause on new app work. `idle` waits for accepted work to finish; `resume` releases this hold after reset. Resuming one hold must leave any other holds in place. |
-| `FixtureOperation` | An app factory or helper with explicit dependencies, JSON input, and execution context. Return browser-safe JSON after committing writes; your app must still drain any background work. |
-| `FixtureController` | Run named fixtures in the app process. Creating the controller can pause app requests; failed or cancelled preparation/drain leaves them paused. Close it before releasing app dependencies. |
+| `FixtureHold` | A pause on new app work. `idle` waits for accepted work to finish. `resume` releases this hold after reset. Resuming one hold must leave any other holds in place. |
+| `FixtureOperation` | An app factory or helper with explicit dependencies, JSON input, and execution context. Return browser-safe JSON after committing writes. Your app must still drain any background work. |
+| `FixtureController` | Run named fixtures in the app process. Creating the controller can pause app requests. Failed or cancelled preparation/drain leaves them paused. Close it before releasing app dependencies. |
 
 ## Code coverage
 

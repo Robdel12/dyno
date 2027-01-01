@@ -1,20 +1,19 @@
 /**
  * @guide native Native browser actions
- * Interactor's `click`, `type`, `press`, and assertions run directly in the browser. Use `press` for app-defined keyboard handlers, such as chart arrows or search shortcuts. These don't need a driver.
+ * Who handles the key you’re pressing? If it’s your app’s search shortcut, use `I.press`. If you’re checking where Tab moves focus, the browser has to do that work. Use `I.nativePress` in a managed browser.
  *
- * Use a custom Interactor action with the element's `scrollBy` or `scrollTo` for scrolling. App scroll handlers and lazy loading still run in the real browser.
- *
- * Use native input when you're testing browser defaults that synthetic events don't reproduce, such as Tab navigation or CSS hover.
+ * Keep ordinary clicks, typing, scrolling and assertions in Interactor. For a scrollable component, call `scrollBy` or `scrollTo` in a custom action. Use `nativeHover` for a menu that opens with CSS `:hover`.
  *
  * ```js
  * await I.find('Name').then.focus();
  * await I.nativePress('Tab');
  * await I.find('Notes').focused();
  * await I.find('Account menu').then.nativeHover();
+ * await I.find('Sign out').visible();
  * await I.nativeMove({ x: 0, y: 0 });
  * ```
  *
- * These work with scopes and custom interactors. `nativePress` uses the focused element; it doesn't focus a selector for you. Hover scrolls to a visible point that receives pointer input. Stale or covered targets fail. After an action navigates, assert on the destination with Interactor.
+ * These work with scopes and custom interactors. `nativePress` uses the focused element. It doesn't focus a selector for you. Hover scrolls to a visible point that receives pointer input. Stale or covered targets fail. After an action navigates, assert on the destination with Interactor.
  *
  * Use `app.native.drag(from, to)` when a control captures the pointer with `setPointerCapture()`. Both points must be inside the app viewport. Measure a visible target in CSS pixels before dragging it.
  *
@@ -25,7 +24,7 @@
  * await app.native.drag(from, { x: from.x + 120, y: from.y });
  * ```
  *
- * Use `setColorScheme('dark' | 'light' | 'no-preference')` for system appearance. `blockExternalRequests()` blocks app-page HTTP requests outside the gateway origin and records up to 1,000 recent URLs; `blockedRequests()` returns them. It doesn't block WebSockets, service-worker traffic, or companion requests. Both settings reset between tests.
+ * Use `setColorScheme('dark' | 'light' | 'no-preference')` for system appearance. `blockExternalRequests()` blocks app-page HTTP requests outside the gateway origin and records up to 1,000 recent URLs. `blockedRequests()` returns them. It doesn't block WebSockets, service-worker traffic, or companion requests. Both settings reset between tests.
  *
  * ## Handle a dialog
  *
@@ -38,19 +37,19 @@
  * });
  * ```
  *
- * The optional message must match exactly. You can also dismiss a dialog or supply prompt `text`. Await the scope, including when the callback navigates; it returns the callback's result.
+ * The optional message must match exactly. You can also dismiss a dialog or supply prompt `text`. Await the scope, including when the callback navigates. It returns the callback's result.
  *
  * ## Choose supported features
  *
- * `app.native.capabilities` tells you what this browser supports. Required calls fail when unavailable. Manual runs have no native capabilities; managed support varies by engine. See the [browser support table](browsers.md#native-capabilities).
+ * `app.native.capabilities` tells you what this browser supports. Required calls fail when unavailable. Manual runs have no native capabilities. Managed support varies by engine. See the [browser support table](browsers.md#native-capabilities).
  *
  * Use `grantPermissions([...])`, `enableVirtualAuthenticator()`, `disableVirtualAuthenticator()`, `setOffline(boolean)`, or `setReducedMotion('reduce' | 'no-preference')` before or after navigation. State resets before the next test, including after failure. Failed cleanup ends the managed session, and each operation appears in timings.
  *
- * Virtual authenticators and app offline require Chromium. Your app still performs real passkey registration and validation. Offline keeps companion HTTP connected, but Chromium can change its `navigator.onLine` too; this isn't fully isolated offline state.
+ * Virtual authenticators and app offline require Chromium. Your app still performs real passkey registration and validation. Offline keeps companion HTTP connected, but Chromium can change its `navigator.onLine` too. This isn't fully isolated offline state.
  *
  * ## Read browser console messages
  *
- * `app.native.consoleMessages()` returns up to 100 recent entries with increasing `id`, `type`, and `text` (up to 4,000 characters). Save the highest ID before a workflow to find newer messages. Browser-generated warnings are included; these entries aren't automatically copied to reports.
+ * `app.native.consoleMessages()` returns up to 100 recent entries with increasing `id`, `type`, and `text` (up to 4,000 characters). Save the highest ID before a workflow to find newer messages. Browser-generated warnings are included. These entries aren't automatically copied to reports.
  */
 
 /**
@@ -131,7 +130,7 @@
  */
 
 /**
- * Check support before a browser-specific workflow. Virtual authenticators and app offline require Chromium; clipboard permission support varies by engine. Manual URL runs have no native capabilities.
+ * Check support before a browser-specific workflow. Virtual authenticators and app offline require Chromium. Clipboard permission support varies by engine. Manual URL runs have no native capabilities.
  *
  * @api NativeCapabilities
  */
@@ -328,7 +327,7 @@ export function createNative({
  */
 
 /**
- * Block app-page HTTP requests outside the gateway origin. Data and blob URLs remain available. Does not cover service workers or WebSockets; resets between tests.
+ * Block app-page HTTP requests outside the gateway origin. Data and blob URLs remain available. Does not cover service workers or WebSockets. Resets between tests.
  *
  * @api NativeBrowser.blockExternalRequests
  */

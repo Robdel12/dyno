@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { constants } from 'node:fs';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { cp, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { cp, glob, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
 import { root } from '../scripts/generate.js';
@@ -48,6 +48,30 @@ test('builds exact-tag docs, preserves them through source edits, and reads both
   let frozen = await fingerprint(join(published, tag));
   await run(process.execPath, ['site/scripts/archive.js', 'assemble', 'site/dist', archives, published]);
   assert.equal(await fingerprint(join(published, tag)), frozen);
+  let latest = await readFile(join(published, 'llms.txt'), 'utf8');
+  assert.equal(latest, await readFile(join(published, tag, 'llms.txt'), 'utf8'));
+  for (let version of [tag, 'next']) {
+    let directory = join(published, version);
+    await assert.rejects(stat(join(directory, 'contributing')), { code: 'ENOENT' });
+    let index = await readFile(join(directory, 'llms.txt'), 'utf8');
+    assert.doesNotMatch(index, /undefined|contributing\//);
+    let listed = [...index.matchAll(/\]\(([^)]+)\)/g)].map(([, href]) => new URL(href).pathname);
+    let articles = [];
+    for await (let path of glob('**/index.md', { cwd: directory })) {
+      articles.push(`/dyno/${version}/${path}`);
+      let article = await readFile(join(directory, path), 'utf8');
+      assert.match(article, /^# .+\n\n\S/);
+      if (version === tag) assert.doesNotMatch(article, /\/dyno\/next\//);
+    }
+    assert.deepEqual(listed.sort(), articles.sort());
+    assert.match(index, /guides\/playwright\/index\.md/);
+    assert.match(index, /api\/dyno\/interfaces\/application\/index\.md/);
+    let setup = await readFile(join(directory, 'guides/getting-started/index.md'), 'utf8');
+    let source = version === 'next' ? 'github:Robdel12/dyno' : `@dyno-test/dyno@${packageVersion}`;
+    assert.ok(setup.includes(`npm install --save-dev ${source}`));
+    let home = await readFile(join(directory, 'index.md'), 'utf8');
+    assert.equal(home.includes('Next-only documentation marker'), version === 'next');
+  }
   assert.match(await readFile(join(published, 'next/cli/index.html'), 'utf8'), /--workers/);
   assert.match(await readFile(join(published, 'next/example/index.html'), 'utf8'), /saves a contact name/);
   assert.match(await readFile(join(published, 'next/api/dyno/interfaces/application/index.html'), 'utf8'), /Navigate to a same-origin app path/);

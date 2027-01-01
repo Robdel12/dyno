@@ -1,4 +1,6 @@
-# CI
+# Testing Dyno itself
+
+These notes are for people working on Dyno. If you’re adding Dyno to an app, start with [your first test](guide.md#write-your-first-test).
 
 [ci.yml](../.github/workflows/ci.yml) runs on pull requests, pushes to main, merge queues, and manual dispatch. Branch pushes don't duplicate a pull request run. A newer run cancels the previous run for the same PR or ref.
 
@@ -55,6 +57,12 @@ Every Dyno JavaScript file in `bin/` and `src/` starts in a zero-hit baseline. T
 Use `npm run test:coverage -- --suite core` for a smaller run. Its report is labeled as a subset, still counts all product files, and can't pass the full-suite check. Failed tests or collection errors fail the command too. Keep running the full browser matrix; a coverage percentage can't replace it. A forced process kill can lose final counters.
 
 Each invocation replaces the previous local coverage output. Keep any report you need before running it again. This collector is only for local work on Dyno. It isn't installed in user apps.
+
+## Check the Vizzly integration locally
+
+If you have Docker and a Vizzly checkout with built `dist` assets, run `npm run test:vizzly` to exercise login and navigation against the app and its database. Set `VIZZLY_ROOT` if the checkout lives somewhere other than the sibling `vizzly` directory.
+
+The app uses port 3017 and Dyno uses 7359. Add `-- --ui` to inspect a failure. Cleanup removes that run’s containers and volumes. The regular framework suite uses a self-contained app.
 
 ## Documentation
 

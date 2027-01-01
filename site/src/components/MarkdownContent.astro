@@ -1,0 +1,6 @@
+---
+import MarkdownContent from '@astrojs/starlight/components/MarkdownContent.astro';
+import RunChart from './RunChart.astro';
+---
+<MarkdownContent><slot /></MarkdownContent>
+{Astro.locals.starlightRoute.entry.id === 'guides/timings' && <RunChart />}
