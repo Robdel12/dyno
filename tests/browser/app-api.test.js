@@ -167,9 +167,14 @@ test('native hover targets shadow content and diagnoses invalid, collapsed and c
     test('requires a loaded app for native keys', ({app}) => app.native.press('Tab'));
     test('hovers a shadow button at an explicit point', async ({app,I}) => {
       await app.goto('/');let host=app.document.querySelector('#surface');let button=host.shadowRoot.querySelector('button');
+      let action = () => button;
+      await I.find(action).visible();
       await app.native.hover(button,{position:{x:5,y:5}});await I.find('$([role=status])').text('Pointer inside');
       await app.native.move({x:400,y:200});await I.find('$([role=status])').text('Pointer outside');
       await app.native.hover(host,{position:{x:5,y:5}});await I.find('$([role=status])').text('Pointer inside');
+      let overlay = app.document.querySelector('#cover');
+      Object.assign(overlay.style, {left:'0',top:'40px'});
+      await I.find(action).not.visible();
     });
     test('invalid hover options', async ({app}) => {await app.goto('/');
       await app.native.hover(app.document.querySelector('#surface'),{offset:2});});

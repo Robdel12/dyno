@@ -29,7 +29,7 @@ import { fixtureOperationName, snapshotJson, readFixtureResponse, fixtureRequest
  */
 
 /**
- * Open the reporter and suspend the execution deadline until Continue. Requires `--ui` or `--manual`. App timers and network work keep running; cleanup cannot pause.
+ * Open the reporter and suspend the execution deadline until Continue. Requires `--ui` or `--manual`. Call this in the primary test or its setup. App timers and network work keep running.
  *
  * @api Application.pause
  */
@@ -165,7 +165,7 @@ import { fixtureOperationName, snapshotJson, readFixtureResponse, fixtureRequest
  *
  * Use this in a test or setup hook with `--ui` or `--manual`. It opens the reporter immediately and suspends the test deadline. Continue hides the reporter and resumes the remaining budget.
  *
- * The app's timers and requests keep running. Cleanup cannot pause, and headless runs reject the call. For failures anywhere in a suite, use **Pause on failure** in the reporter.
+ * The app's timers and requests keep running. Pause in the primary test or its setup. Participant workflows, cleanup and headless runs reject the call. For failures anywhere in a suite, use **Pause on failure** in the reporter.
  *
  * ## Check the setup first
  *

@@ -66,6 +66,12 @@ export async function open(browser, plan, viewport, onExit, onDiagnostic = () =>
     : chromium && !plan.headless
     ? await backgroundWindow(browser, options) : await plainWindow(browser, options);
   try {
+    // A new tab inherits the context's original size, even after a page resize.
+    if (sharedContext) {
+      let size = page.viewportSize();
+      if (size?.width !== viewport.width || size.height !== viewport.height)
+        await page.setViewportSize(viewport);
+    }
     if (!sharedContext) context.on('requestfailed', (request) => {
       if (new URL(request.url()).pathname === '/__dyno__/stream')
         onDiagnostic(`Controller event stream: ${request.failure()?.errorText ?? 'request failed'}`);
@@ -97,7 +103,7 @@ export async function open(browser, plan, viewport, onExit, onDiagnostic = () =>
     await emulation?.apply(page);
     // The companion window runs each run's controller. It's opened once and
     // reused: opening a window takes focus, navigating an existing one doesn't.
-    let companion;
+    let companion, gatewayBlank;
     let liveCompanions = () => companion && !companion.isClosed() ? [companion] : [];
     return Object.freeze({
       context,
@@ -118,6 +124,8 @@ export async function open(browser, plan, viewport, onExit, onDiagnostic = () =>
       }),
       open: async (address) => {
         let url = new URL(address);
+        // A redirect or a browser error page can change page.url() before cleanup.
+        gatewayBlank = new URL('/__dyno__/blank', url).href;
         let starter = url.pathname === '/__dyno__/';
         if (starter) {
           let fragment = new URLSearchParams(url.hash.slice(1));
@@ -152,7 +160,7 @@ export async function open(browser, plan, viewport, onExit, onDiagnostic = () =>
         // Keep the app's browsing context (including sessionStorage), but end
         // its old document and every companion/test document before handoff.
         // The companion window stays open on a blank page for the next run.
-        if (url !== new URL('/__dyno__/blank', page.url()).href)
+        if (!gatewayBlank || url !== gatewayBlank)
           throw new Error('Retire requires the owned app gateway blank URL.');
         // A controller that restarts can park the app while this runs, and on WebKit the later
         // navigation cancels the earlier one. Retire has to end on the blank page, so it navigates again.

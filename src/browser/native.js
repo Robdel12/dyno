@@ -160,6 +160,7 @@
  * @api NativeConsoleMessage
  */
 
+import { visiblePoint } from './hit-test.js';
 import { nativeCapabilities, normalizeNative } from '../native.js';
 
 function currentDocument(appWindow, readState, signal, allowBlank) {
@@ -182,30 +183,13 @@ function currentDocument(appWindow, readState, signal, allowBlank) {
   );
 }
 
-function containsHit(element, hit) {
-  for (let node = hit; node; node = node.getRootNode().host)
-    if (element === node || element.contains(node)) return true;
-  return false;
-}
-
-function receivesPointer(element, x, y) {
-  let hit = element.ownerDocument.elementFromPoint(x, y);
-  while (hit?.shadowRoot) {
-    let nested = hit.shadowRoot.elementFromPoint(x, y);
-    if (!nested || nested === hit) break;
-    hit = nested;
-  }
-  return containsHit(element, hit);
-}
-
 function pointerPoint(element, position, document) {
   if (element?.nodeType !== 1 || element.ownerDocument !== document || !element.isConnected)
     throw new Error('Native pointer input needs a connected element from the current app document.');
   element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-  let window = document.defaultView;
-  let box = element.getBoundingClientRect();
-  let points;
+  let target;
   if (position !== undefined) {
+    let box = element.getBoundingClientRect();
     if (
       !position ||
       ![position.x, position.y].every(Number.isFinite) ||
@@ -215,36 +199,9 @@ function pointerPoint(element, position, document) {
       position.y >= box.height
     )
       throw new Error('Native pointer position must be a finite point inside the element.');
-    points = [{ x: box.left + position.x, y: box.top + position.y }];
-  } else {
-    points = [...element.getClientRects()].flatMap((rect) => {
-      let left = Math.max(0, rect.left),
-        top = Math.max(0, rect.top);
-      let right = Math.min(window.innerWidth, rect.right),
-        bottom = Math.min(window.innerHeight, rect.bottom);
-      if (right <= left || bottom <= top) return [];
-      let x = (left + right) / 2,
-        y = (top + bottom) / 2;
-      let inset = Math.min(1, (right - left) / 2, (bottom - top) / 2);
-      return [
-        { x, y },
-        { x, y: top + inset },
-        { x, y: bottom - inset },
-        { x: left + inset, y },
-        { x: right - inset, y },
-      ];
-    });
+    target = { x: box.left + position.x, y: box.top + position.y };
   }
-  let point = points.find(
-    ({ x, y }) =>
-      Number.isFinite(x) &&
-      Number.isFinite(y) &&
-      x >= 0 &&
-      y >= 0 &&
-      x < window.innerWidth &&
-      y < window.innerHeight &&
-      receivesPointer(element, x, y),
-  );
+  let point = visiblePoint(element, target);
   if (!point)
     throw new Error('Native pointer target has no visible point that receives pointer input.');
   return point;

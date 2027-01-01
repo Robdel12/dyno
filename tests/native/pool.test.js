@@ -212,6 +212,35 @@ test('browser pool isolates simultaneous storage and retires documents without l
   await workers[1].open(gateway.url + 'blank');
 });
 
+test('a redirect cannot change which gateway owns worker cleanup', { timeout: 60000 }, async t => {
+  let requests = [];
+  let app = createServer((request, response) => {
+    requests.push(request.url);
+    response.end('<!doctype html><h1>Redirect destination</h1>');
+  });
+  let gateway = createServer((request, response) => {
+    if (request.url === '/start')
+      response.writeHead(302, { Location: destination + '/app' });
+    response.end('<!doctype html>');
+  });
+  for (let server of [app, gateway]) {
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  }
+  let destination = `http://127.0.0.1:${app.address().port}`;
+  let origin = `http://127.0.0.1:${gateway.address().port}`;
+  let pool = await createBrowserPool(await resolveSession(browser), { signal: t.signal });
+  t.after(pool.stop);
+  let worker = await pool.createWorker('redirect');
+  await worker.open(origin + '/start');
+  assert.ok(requests.includes('/app'));
+  await worker.retire(origin + '/__dyno__/blank');
+  await worker.open(origin + '/start');
+  await assert.rejects(worker.retire(destination + '/__dyno__/blank'), /owned app gateway/);
+  assert.ok(!requests.includes('/__dyno__/blank'));
+});
+
 test('a failed document retirement closes pool admission and its peer contexts', { timeout: 60000 }, async t => {
   let server = createServer((request, response) => {
     if (request.url === '/__dyno__/blank') request.socket.destroy();

@@ -185,7 +185,7 @@ export interface Workflow<Input = void, Output = void> {
 }
 export function workflow<Input = void, Output = void>(
   name: string,
-  run: (context: Omit<TestContext, 'session'>, input: Input) => Output | PromiseLike<Output>
+  run: (context: Omit<TestContext, 'session' | 'app'> & { readonly app: Omit<Application, 'pause'> }, input: Input) => Output | PromiseLike<Output>
 ): Workflow<Input, Output>;
 export interface Participant {
   run<Input, Output>(action: Workflow<Input, Output>, ...args: [Input] extends [void] ? [] : [input: Input]): Promise<Output>;

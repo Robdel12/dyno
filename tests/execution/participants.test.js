@@ -65,6 +65,53 @@ test('a visitor has a private login, persistent workflow state, and independent 
   assert.deepEqual([...image.data.subarray(0, 4)], [5, 77, 141, 255]);
 });
 
+test('a shared checkout tab starts at the current mobile size and resizes independently', async t => {
+  let fixture = await project(t, {
+    source: `
+      import { workflow } from '@dyno-test/dyno';
+      let layout = ({window, document}) =>
+        window.getComputedStyle(document.querySelector('#layout'), '::after').content;
+      let compare = workflow('compare layouts', async ({app}) => {
+        await app.goto('/visual');
+        let initial = layout(app);
+        await app.setViewport({width: 1024, height: 768});
+        return [initial, layout(app)];
+      });
+      describe('Checkout', () => {
+        test('keeps the first tab narrow', async ({app, session}) => {
+          await app.goto('/visual');
+          await app.setViewport({width: 390, height: 844});
+          let tab = await session('Checkout', {share: true});
+          let [initial, resized] = await tab.run(compare);
+          if (!initial.includes('Narrow') || !resized.includes('Wide') || !layout(app).includes('Narrow'))
+            throw Error('Unexpected layouts: ' + [initial, resized, layout(app)]);
+        });
+      });`,
+  });
+  let result = await fixture.run().completion;
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+});
+
+test('a workflow explains where to pause in an interactive run', {timeout: 30000}, async t => {
+  let fixture = await project(t, {
+    source: `
+      import { workflow } from '@dyno-test/dyno';
+      let inspect = workflow('inspect', ({app}) => app.pause());
+      describe('Debugging', () => {
+        test('pauses in the wrong window', async ({session}) => (await session('Pat')).run(inspect));
+        test('continues', async ({app,I}) => {
+          await app.goto('/');
+          await I.find('Ready').rendered();
+        });
+      });`,
+  });
+  let run = fixture.run(['--ui']);
+  await run.waitForEvent('complete');
+  let [failed, next] = run.events.filter(event => event.type === 'test');
+  assert.match(failed.error.message, /Pat.*inspect.*pause.*primary test/);
+  assert.equal(next.status, 'passed');
+});
+
 test('workflow failures belong to their test and do not leak into the next execution', async t => {
   let fixture = await project(t, {
     source: `
@@ -78,8 +125,10 @@ test('workflow failures belong to their test and do not leak into the next execu
         await app.goto('/');
         if(app.document.cookie) throw Error('Unexpected visitor cookie');
       });
+      let broken = workflow('open inbox', ({app}) => app.goto('/startup-error'));
       describe('Failure recovery',()=>{
         test('receives the failure',async ({session})=> (await session('Pat')).run(reject));
+        test('reports an app failure',async ({session})=> (await session('Pat')).run(broken));
         test('uses fresh storage',async ({session})=> (await session('Pat')).run(fresh));
       });`,
   });
@@ -87,21 +136,17 @@ test('workflow failures belong to their test and do not leak into the next execu
   let results = result.events.filter(event => event.type === 'test');
   assert.equal(result.code, 1);
   assert.match(results[0]?.error?.message ?? result.stderr, /Pat.*decline.*Declined by visitor/);
-  assert.equal(results[1]?.status, 'passed', results[1]?.error?.message);
+  assert.equal(results[0].error.phase, 'test');
+  assert.match(results[1].error.message, /Pat.*open inbox.*Startup exploded/);
+  assert.equal(results[1].error.phase, 'app');
+  assert.equal(results[2].status, 'passed', results[2].error?.message);
 });
 
 test('an idle app failure and an unfinished workflow fail only the owning test', async t => {
   let fixture = await project(t, {
     source: `
       import { workflow } from '@dyno-test/dyno';
-      let subscribe = workflow('subscribe', async ({app}) => {
-        await app.goto('/');
-        let updates = new app.window.BroadcastChannel('inbox');
-        updates.onmessage = () => {
-          updates.postMessage('received');
-          throw Error('Visitor disconnected');
-        };
-      });
+      let subscribe = workflow('subscribe', ({app}) => app.goto('/inbox'));
       let pending = workflow('wait for a reply', async ({app}) => {
         await app.goto('/');
         app.window.localStorage.waiting = 'yes';
@@ -135,6 +180,8 @@ test('an idle app failure and an unfinished workflow fail only the owning test',
   let result = await fixture.run().completion;
   let [idle, timeout, next] = result.events.filter(event => event.type === 'test');
   assert.match(idle?.error?.message ?? result.stderr, /Second tab.*Visitor disconnected/);
+  assert.equal(idle.error.phase, 'app');
+  assert.match(idle.error.stack, /receiveMessage/);
   assert.equal(timeout?.error?.phase, 'timeout', result.stdout);
   assert.deepEqual(timeout.additionalErrors ?? [], []);
   assert.equal(next?.status, 'passed', next?.error?.message);
