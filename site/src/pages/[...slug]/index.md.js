@@ -8,7 +8,8 @@ export async function getStaticPaths() {
 
 export function GET({ props: { entry } }) {
   let { base } = settings();
-  let body = entry.body.trim().replace(/\]\(([^)#]+\/)(#[^)]*)?\)/g, (link, path, hash = '') =>
+  let article = [entry.data.hero?.tagline, entry.body.trim()].filter(Boolean).join('\n\n');
+  let body = article.replace(/\]\(([^)#]+\/)(#[^)]*)?\)/g, (link, path, hash = '') =>
     path.startsWith(base) ? `](${path}index.md${hash})` : link);
   return new Response(`# ${entry.data.title}\n\n${body}\n`, {
     headers: { 'Content-Type': 'text/markdown; charset=utf-8' },

@@ -21,6 +21,7 @@ export default defineConfig({
     customCss: ['./src/styles/docs.css'],
     expressiveCode: { styleOverrides: { borderRadius: '8px', frames: { frameBoxShadowCssValue: 'none' } } },
     components: {
+      Hero: './src/components/Hero.astro',
       Header: './src/components/Header.astro',
       SiteTitle: './src/components/SiteTitle.astro',
       MarkdownContent: './src/components/MarkdownContent.astro',

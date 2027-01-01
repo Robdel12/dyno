@@ -5,6 +5,28 @@ let releaseVersion = `v${metadata.version}`;
 let releasePath = `/dyno/${releaseVersion}/`;
 
 describe('Documentation', () => {
+  test('compares pulls on the homepage and finds the timing breakdown', async ({ app, I }) => {
+    await app.goto('/dyno/next/');
+    let sheet = I.scope('$(figure[aria-label="Example test runs"])');
+    await sheet.click('Compare runs');
+    await sheet.find(/The import went from 1.24 s to 180 ms/).rendered();
+    await sheet.click('First run');
+    await sheet.find(/Select the flat stretch/).rendered();
+    await I.click('Explore timings');
+    await I.find('$(h1)').text('Understand where time goes');
+    await I.scope('$(main)').find(/--repeat 50/).rendered();
+  });
+
+  test('keeps the graph and the comparison readable on a small phone', async ({ app, I }) => {
+    await app.setViewport({ width: 320, height: 780 });
+    await app.goto('/dyno/next/');
+    await I.click('Compare runs');
+    await I.find('First run').rendered();
+    await app.document.fonts.ready;
+    await I.assert(() => app.document.documentElement.scrollWidth <= app.window.innerWidth, 'Expected the homepage to fit the screen');
+    await I.scope('12 tests @ 1.33 s').assert(({ $ }) => $.scrollWidth <= $.clientWidth, 'Expected the entire chart note to fit');
+  });
+
   test('moves from the first example to a Playwright migration', async ({ app, I }) => {
     await app.goto('/dyno/next/');
     await I.scope('$(main)').click('move a test from Playwright');

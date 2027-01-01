@@ -1,6 +1,12 @@
 ---
 import MarkdownContent from '@astrojs/starlight/components/MarkdownContent.astro';
+import { settings } from '../../scripts/settings.js';
 import RunChart from './RunChart.astro';
+let { id } = Astro.locals.starlightRoute.entry;
 ---
 <MarkdownContent><slot /></MarkdownContent>
-{Astro.locals.starlightRoute.entry.id === 'guides/timings' && <RunChart />}
+{id === 'guides/timings' && <RunChart />}
+{id === '' && <a class="markdown" href={settings().base + 'index.md'}>Markdown</a>}
+<style>
+  .markdown { display: inline-block; margin-top: 1rem; color: var(--muted); font-size: .875rem; }
+</style>

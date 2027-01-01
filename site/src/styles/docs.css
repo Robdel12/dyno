@@ -60,10 +60,21 @@ site-search button[data-open-modal] { border-radius: 7px; border-color: var(--li
 .sidebar-content a { border-radius: 5px; color: var(--sl-color-gray-2); font-size: .9375rem; padding: .4rem .65rem; }
 .sidebar-content a:hover { background: var(--hover); color: var(--ink); }
 .sidebar-content a[aria-current='page'] {
-  box-shadow: inset 3px 0 var(--mark);
+  position: relative;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--ink);
-  font-weight: 640;
+  font-weight: 680;
+}
+.sidebar-content a[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -.45rem;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  translate: 0 -50%;
+  background: var(--mark);
+  mask: var(--roller) center / contain no-repeat;
 }
 @media (max-width: 50rem) {
   .sidebar-content :is(a, summary) { min-height: 44px; align-content: center; }
@@ -118,10 +129,8 @@ site-search button[data-open-modal] { border-radius: 7px; border-color: var(--li
 .pagination-links a { border-radius: 8px; border-color: var(--line); box-shadow: none; }
 .pagination-links a:hover { border-color: var(--faint); }
 .pagination-links .link-title { color: var(--ink); font-weight: 720; font-stretch: 110%; }
-starlight-toc a[aria-current='true'] { color: var(--ink); font-weight: 650; }
-
-starlight-toc a { border-inline-start: 2px solid var(--line); border-radius: 0; line-height: 1.4; padding-block: .375rem; }
-starlight-toc a[aria-current='true'] { border-color: var(--mark); }
+starlight-toc a { line-height: 1.4; padding-block: .375rem; }
+starlight-toc a[aria-current='true'] { color: var(--ink); font-weight: 650; text-decoration: underline wavy var(--mark) 1px; text-underline-offset: .25em; }
 @media (min-width: 72rem) {
   .right-sidebar { border: none; }
 }
@@ -129,6 +138,11 @@ starlight-toc a[aria-current='true'] { border-color: var(--mark); }
   :root { --sl-text-body: 1rem; }
   .sl-markdown-content > p:first-child { font-size: 1.0625rem; }
 }
+
+/* Splash pages: a faint sheet grid behind the hero, like printed dyno paper, and short reading lines below it. */
+[data-has-hero] .main-frame { position: relative; isolation: isolate; }
+[data-has-hero] .main-frame::before { content: ''; position: absolute; inset: 0 0 auto; z-index: -1; height: 38rem; pointer-events: none; background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 48px 48px; mask-image: linear-gradient(to bottom, #000, transparent); -webkit-mask-image: linear-gradient(to bottom, #000, transparent); }
+[data-has-hero] .sl-markdown-content { max-width: 46rem; }
 
 /* The 404: a big tach whose needle never left zero. */
 .stalled { display: grid; justify-items: center; gap: 1rem; text-align: center; color: var(--muted); }
