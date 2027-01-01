@@ -1,46 +1,80 @@
-import { test } from 'node:test';
+import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { rm, writeFile, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises';
 import { project, exec, repository } from '../helpers/project.js';
 
-async function installArtifact(fixture, filename, manager) {
+let directory = await mkdtemp(join(tmpdir(), 'dyno-package-'));
+after(() => rm(directory, { recursive: true, force: true }));
+let artifact;
+before(async () => {
+  let { stdout: packed } = await exec(
+    'npm',
+    ['pack', '--json', '--ignore-scripts', '--pack-destination', directory],
+    { cwd: repository, timeout: 60000 },
+  );
+  let [pack] = JSON.parse(packed);
+  assert.ok(pack.files.some((file) => file.path === 'src/browsers.js'));
+  assert.ok(pack.files.some((file) => file.path === 'docs/browsers.md'));
+  assert.ok(pack.files.some((file) => file.path === 'docs/architecture.md'));
+  assert.ok(pack.files.some((file) => file.path === 'docs/documentation.md'));
+  assert.ok(pack.files.some((file) => file.path === 'vendor/interactor/LICENSE'));
+  assert.equal(pack.files.some((file) => file.path.startsWith('site/')), false);
+  assert.equal(
+    pack.files.some((file) => file.path.startsWith('tests/')),
+    false,
+  );
+  assert.ok(pack.files.some((file) => file.path === 'types/index.d.ts'));
+  assert.ok(pack.files.some((file) => file.path === 'types/config.d.ts'));
+  artifact = join(directory, pack.filename);
+});
+
+async function installArtifact(fixture, manager) {
   if (manager === 'pnpm') {
     let policy = 'blockExoticSubdeps: true\nallowBuilds:\n  esbuild: true\n';
     await writeFile(join(fixture.directory, 'pnpm-workspace.yaml'), policy);
     await exec(process.execPath, [join(repository, 'node_modules/pnpm/bin/pnpm.mjs'),
-      'add', '--save-dev', '--store-dir', join(fixture.directory, '.pnpm-store'), filename],
+      'add', '--save-dev', '--store-dir', join(fixture.directory, '.pnpm-store'), artifact],
     { cwd: fixture.directory, timeout: 60000, env: { ...process.env, CI: 'true' } });
     assert.equal(await readFile(join(fixture.directory, 'pnpm-workspace.yaml'), 'utf8'), policy);
     return;
   }
   await exec('npm', ['install', '--ignore-scripts=false', '--no-audit', '--no-fund',
-    '--cache', join(fixture.directory, '.npm-cache'), filename],
+    '--cache', join(fixture.directory, '.npm-cache'), artifact],
   { cwd: fixture.directory, timeout: 60000 });
+}
+
+async function configureStarter({ directory, port }) {
+  let home = join(directory, 'tests/browser/home.test.js');
+  let source = await readFile(home, 'utf8');
+  assert.match(source, /from '@dyno-test\/dyno'/);
+  await writeFile(home, source.replace('Welcome', 'Fixture app'));
+
+  let config = join(directory, 'dyno.config.js');
+  let settings = await readFile(config, 'utf8');
+  let browser = { name: process.env.DYNO_TEST_BROWSER ?? 'chromium' };
+  let command = [process.execPath, join(repository, 'tests/fixtures/app-server.js')];
+  await writeFile(config, settings
+    .replace('webServer: {', `port: 0, browser: ${JSON.stringify(browser)}, webServer: { env: {PORT: '${port}'},`)
+    .replace("'npm run dev'", JSON.stringify(command))
+    .replace('127.0.0.1:3000', `127.0.0.1:${port}`));
 }
 
 for (let manager of ['npm', 'pnpm']) {
   test(`the packaged artifact installs with ${manager} and runs the documented first-test workflow`, {
     timeout: 150000,
   }, async (t) => {
-    let fixture = await project(t);
-    let { stdout: packed } = await exec(
-      'npm',
-      ['pack', '--json', '--ignore-scripts', '--pack-destination', fixture.directory],
-      { cwd: repository, timeout: 10000 },
-    );
-    let [pack] = JSON.parse(packed);
-    assert.ok(pack.files.some((file) => file.path === 'src/browsers.js'));
-    assert.ok(pack.files.some((file) => file.path === 'docs/browsers.md'));
-    assert.ok(pack.files.some((file) => file.path === 'docs/architecture.md'));
-    assert.ok(pack.files.some((file) => file.path === 'docs/documentation.md'));
-    assert.ok(pack.files.some((file) => file.path === 'vendor/interactor/LICENSE'));
-    assert.equal(pack.files.some((file) => file.path.startsWith('site/')), false);
-    assert.equal(
-      pack.files.some((file) => file.path.startsWith('tests/')),
-      false,
-    );
-    await installArtifact(fixture, join(fixture.directory, pack.filename), manager);
+    let fixture = await project(t, {
+      source: `describe('Screenshots', () => {
+        test('captures the installed app', async ({app,I}) => {
+          await app.goto('/');
+          await I.find('Fixture app').visible();
+          await app.screenshot('installed app');
+        });
+      });`,
+    });
+    await installArtifact(fixture, manager);
     await exec(process.execPath, ['--input-type=module', '--eval', `
       import { describe, test, defineInteractor } from '@dyno-test/dyno';
       import { defineConfig } from '@dyno-test/dyno/config';
@@ -58,16 +92,7 @@ for (let manager of ['npm', 'pnpm']) {
     assert.match(helpEvent.text, /Usage: dyno run/);
     assert.match(helpEvent.text, /--suite/);
     await exec(process.execPath, [bin, 'init'], { cwd: fixture.directory, timeout: 5000 });
-    await writeFile(
-      join(fixture.directory, 'tests/browser/home.test.js'),
-      `import { describe, test } from '@dyno-test/dyno'; describe('Workflow', () => {
-  test('installed package opens the app', async ({app,I}) => { await app.goto('/'); await I.find('Fixture app').visible(); await app.screenshot('installed app'); });
-  });`,
-    );
-    await writeFile(
-      join(fixture.directory, 'dyno.config.js'),
-      `import {defineConfig} from '@dyno-test/dyno/config'; export default defineConfig({port:0, browser:{name:${JSON.stringify(process.env.DYNO_TEST_BROWSER ?? 'chromium')}}, webServer:{command:[${JSON.stringify(process.execPath)},${JSON.stringify(join(repository, 'tests/fixtures/app-server.js'))}],url:'http://127.0.0.1:${fixture.port}',env:{PORT:'${fixture.port}'}}});`,
-    );
+    await configureStarter(fixture);
     let { stdout, stderr } = await exec(process.execPath, [bin, '--json'], {
       cwd: fixture.directory,
       timeout: 70000,
@@ -76,6 +101,7 @@ for (let manager of ['npm', 'pnpm']) {
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line));
+    assert.equal(events.find(event => event.type === 'test' && event.name === 'opens the application')?.status, 'passed', stdout);
     assert.equal(events.find((event) => event.type === 'complete').passed, 2, stderr + stdout);
     assert.equal(events.find((event) => event.type === 'ready').browser.provider, 'playwright');
     assert.ok(
@@ -115,20 +141,7 @@ test('a developer can install the checkout, initialize a project, and run its fi
   await rm(join(fixture.directory, 'dyno.config.js'));
   let bin = join(fixture.directory, 'node_modules/.bin/dyno');
   await exec(bin, ['init'], { cwd: fixture.directory, timeout: 5000 });
-  assert.match(
-    await readFile(join(fixture.directory, 'tests/browser/home.test.js'), 'utf8'),
-    /from '@dyno-test\/dyno'/,
-  );
-  await writeFile(
-    join(fixture.directory, 'tests/browser/home.test.js'),
-    `import { describe,  test  } from '@dyno-test/dyno'; describe('Workflow', () => {
-test('my first test', async ({ app, I }) => { await app.goto('/'); await I.find('Fixture app').visible(); });
-});`,
-  );
-  await writeFile(
-    join(fixture.directory, 'dyno.config.js'),
-    `import { defineConfig } from '@dyno-test/dyno/config'; export default defineConfig({ port: 0, browser: {name: ${JSON.stringify(process.env.DYNO_TEST_BROWSER ?? 'chromium')}}, webServer: { command: [${JSON.stringify(process.execPath)}, ${JSON.stringify(join(repository, 'tests/fixtures/app-server.js'))}], url: 'http://127.0.0.1:${fixture.port}', env: {PORT: '${fixture.port}'} } });`,
-  );
+  await configureStarter(fixture);
   let { stdout, stderr } = await exec(bin, ['--json'], { cwd: fixture.directory, timeout: 70000 });
   let events = stdout
     .trim()
@@ -143,15 +156,7 @@ test('an installed consumer typechecks suites, app APIs, config, fixtures, and i
   timeout: 90000,
 }, async (t) => {
   let fixture = await project(t);
-  let { stdout: packed } = await exec(
-    'npm',
-    ['pack', '--json', '--ignore-scripts', '--pack-destination', fixture.directory],
-    { cwd: repository, timeout: 10000 },
-  );
-  let [pack] = JSON.parse(packed);
-  assert.ok(pack.files.some((file) => file.path === 'types/index.d.ts'));
-  assert.ok(pack.files.some((file) => file.path === 'types/config.d.ts'));
-  await installArtifact(fixture, join(fixture.directory, pack.filename), 'pnpm');
+  await installArtifact(fixture, 'pnpm');
   await writeFile(
     join(fixture.directory, 'consumer.ts'),
     `
@@ -159,6 +164,8 @@ test('an installed consumer typechecks suites, app APIs, config, fixtures, and i
   import {defineConfig} from '@dyno-test/dyno/config';
   import {instrumentCoverage} from '@dyno-test/dyno/coverage';
   let visit = workflow('Visit', async ({app}, path: string) => {
+    // @ts-expect-error only the primary test can pause the run
+    await app.pause();
     await app.goto(path);
     return app.document.title;
   });

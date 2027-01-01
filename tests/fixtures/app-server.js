@@ -237,6 +237,17 @@ let server = http.createServer(async (request, response) => {
       </script></body>`));
     return;
   }
+  if (request.url === '/inbox') {
+    response.writeHead(200, { 'Content-Type': 'text/html' });
+    response.end(`<!doctype html><body><script>
+      let updates = new BroadcastChannel('inbox');
+      updates.onmessage = function receiveMessage() {
+        updates.postMessage('received');
+        throw Error('Visitor disconnected');
+      };
+    </script>`);
+    return;
+  }
   if (request.url === '/visual') {
     response.writeHead(200, { 'Content-Type': 'text/html' });
     response.end(`<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:rgb(20,150,80)}canvas{position:absolute;left:0;top:0}form{margin:80px 20px}#layout:after{content:'Wide'}@media(max-width:500px){#layout:after{content:'Narrow'}}</style><canvas width="40" height="40"></canvas><form><label>Name<input name="name"></label><button>Save</button></form><p role="status">Ready</p><p id="layout"></p><script>let context=document.querySelector('canvas').getContext('2d');context.fillStyle='rgb(30,70,210)';context.fillRect(0,0,40,40);let saves=0;document.querySelector('form').onsubmit=event=>{event.preventDefault();document.querySelector('[role=status]').textContent='Saved '+document.querySelector('input').value+' · '+ ++saves;};</script>`);

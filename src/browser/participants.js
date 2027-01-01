@@ -42,18 +42,10 @@ export function sessions(request) {
       async run(reference, input = null) {
         check();
         if (!references.has(reference)) throw new TypeError('Pass a reference returned by workflow() to run().');
-        let title = `${name} · ${reference.name}`;
-        try {
-          let result = await request(title, {
-            kind: 'run', id, name: reference.name, input: snapshotJson(input, { maxBytes: fixtureRequestLimit }),
-          });
-          if (result.error) throw result.error;
-          return result.value;
-        } catch (failure) {
-          let error = new Error(`${title}: ${failure.message}`);
-          if (failure.stack) error.stack = failure.stack;
-          throw error;
-        }
+        let result = await request(`${name} · ${reference.name}`, {
+          kind: 'run', id, name: reference.name, input: snapshotJson(input, { maxBytes: fixtureRequestLimit }),
+        });
+        return result.value;
       },
       async close() {
         if (closed) return;

@@ -67,7 +67,7 @@ Signatures: [browser types](../types/index.d.ts), [configuration](../types/confi
 | `Application.request` | Fetch options pass through, including `credentials: 'omit'` for API setup that should not change the browser session. Same-origin cookies are included by default. Dyno owns the cancellation signal. |
 | `Application.setViewport` | Resize the actual managed viewport and wait for layout. Each dimension must be 1–16384 CSS pixels. Manual runs require the requested dimensions to already match. |
 | `Application.screenshot` | Save an exact PNG of the app, excluding the reporter. Full-page and element captures are supported. Required capture fails when unavailable; explicitly optional capture can skip. |
-| `Application.pause` | Open the reporter and suspend the execution deadline until Continue. Requires `--ui` or `--manual`. App timers and network work keep running; cleanup cannot pause. |
+| `Application.pause` | Open the reporter and suspend the execution deadline until Continue. Requires `--ui` or `--manual`. Call this in the primary test or its setup. App timers and network work keep running. |
 | `Application.document` | Read the current app document after navigation is ready. Resolve elements again after navigation. |
 | `Application.window` | Read the current app window. Browser APIs are available directly; use Interactor assertions for changing state. |
 | `Application.native` | Use managed browser features such as native input and permissions. Required operations fail when unsupported. |

@@ -25,18 +25,21 @@ export let Contact = defineInteractor({ actions: {
     },
     source: `
 import { Contact } from './contacts.js';
-describe('Workflow', () => {
+describe('Contacts', () => {
 beforeEach(async ({app,step}) => { await step('Open contacts', () => app.goto('/?token=never-record-this-query')); });
 afterEach(async ({app,step}) => { await step('Reset contacts', () => app.request('/api/lifecycle', {method:'POST',body:'never-record-this-body'})); });
 test('saves a contact', async ({app,I,step,fixtures}) => {
   let saved = await step('Save <contact>', () => Contact(I).save(fixtures.contact));
   await I.assert(() => saved === 'saved');
 });
+});
+describe('Workflow', () => {
 test('failed save', async ({step}) => { await step('Failed save', () => { throw new Error('Cannot save'); }); });
 test('cancelled wait', async ({step}) => { await step('Waiting for save', () => new Promise(() => {})); }, {timeout:2000});
 test('unawaited step', ({step}) => { step('Unfinished step', () => new Promise(() => {})); });
 test.skip('later');
 test('inspects the timings', async ({app,I}) => {
+  await app.goto('/');
   let observer = app.document.createElement('iframe');
   Object.assign(observer.style,{position:'fixed',inset:'0',width:'390px',height:'844px',border:'0'});
   let loaded = new Promise(resolve => observer.addEventListener('load',resolve,{once:true}));
@@ -75,7 +78,10 @@ test('inspects the timings', async ({app,I}) => {
   assert.equal(contact.duration, contact.timings.duration);
   assert.ok(['reset','beforeEach','test','afterEach','drain','navigation','request','step'].every(kind => contact.timings.entries.some(entry => entry.kind === kind)));
   assert.equal(report.tests[1].timings.entries.find(entry => entry.name === 'Failed save').status, 'failed');
-  assert.equal(report.tests[2].timings.entries.find(entry => entry.name === 'Waiting for save').status, 'cancelled');
+  let cancelled = report.tests.find(test => test.name === 'cancelled wait');
+  assert.equal(cancelled.error?.phase, 'timeout', JSON.stringify(cancelled));
+  let wait = cancelled.timings.entries.find(entry => entry.name === 'Waiting for save');
+  assert.equal(wait?.status, 'cancelled', JSON.stringify(cancelled));
   assert.match(report.tests[3].error.message, /Await step\(\)/);
   assert.equal(report.tests[4].timings, undefined);
   assert.equal(report.tests[5].status, 'passed', result.stdout + result.stderr);

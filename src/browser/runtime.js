@@ -309,6 +309,8 @@ export async function boot() {
     let executionDeadline;
     let budgetEnds;
     let pause = async (message = 'Inspect the application, then continue.') => {
+      if (participant)
+        throw new Error('Call app.pause() in the primary test, outside the participant workflow.');
       if (phase === 'afterEach')
         throw new Error('app.pause() is available during setup or the test, before cleanup.');
       controller.signal.throwIfAborted();
@@ -342,6 +344,14 @@ export async function boot() {
     });
     let participant = parameters.get('mode') === 'participant';
     let hasParticipants = false;
+    let participantOperation = async (command, signal, title) => {
+      let result = await operation({ operation: 'participant', command }, undefined, undefined, signal);
+      if (!result.error) return result;
+      let error = new Error(`${result.participant ?? title}: ${result.error.message}`);
+      if (result.error.stack) error.stack = result.error.stack;
+      kinds.set(error, result.error.phase);
+      throw error;
+    };
     let contextFor = (signal) => {
       let step = (name, work) => {
         signal.throwIfAborted();
@@ -390,7 +400,7 @@ export async function boot() {
         app,
         ...(!participant && { session: sessions((name, command) => {
           hasParticipants = true;
-          return step(name, () => operation({ operation: 'participant', command }, undefined, undefined, signal));
+          return step(name, () => participantOperation(command, signal, name));
         }) }),
         step,
         I: createInteractor(app, signal, settings.expectTimeout),
@@ -426,7 +436,7 @@ export async function boot() {
           controller.signal.throwIfAborted();
           return result;
         } catch (error) {
-          return { error: serialize(error) };
+          return { error: failureRecord(error, kinds.get(error) ?? phase) };
         }
       };
       await navigate('/__dyno__/blank', controller.signal, true);
@@ -495,7 +505,7 @@ export async function boot() {
       if (hasParticipants && failures.length) {
         // A cancelled workflow must stop before a cleanup hook touches its app.
         try {
-          await operation({ operation: 'participant', command: { kind: 'finish' } }, undefined, undefined, cleanup.signal);
+          await participantOperation({ kind: 'finish' }, cleanup.signal);
           hasParticipants = false;
         } catch (error) {
           recordFailure(error, 'cleanup');
@@ -530,7 +540,7 @@ export async function boot() {
         phase = 'drain';
         if (hasParticipants && failures.length === 0) {
           let signal = AbortSignal.any([cleanup.signal, drain.signal]);
-          await operation({ operation: 'participant', command: { kind: 'check' } }, undefined, undefined, signal);
+          await participantOperation({ kind: 'check' }, signal);
         }
         await timings.measure('drain', 'Deliver queued app errors', () => checkpoint(), {
           signal: AbortSignal.any([cleanup.signal, drain.signal]),

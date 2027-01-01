@@ -40,14 +40,14 @@ export function createParticipants({ createControl, records, workerId, getRun })
     return page.closing ??= closeGroup(page).finally(() => pages.delete(page.id));
   }
 
-  async function check(page) {
-    if (page.running) throw new Error(`Await the previous workflow for "${page.name}".`);
-    try {
-      let result = await (await page.opening).workflow(null);
-      if (result.error) throw new Error(result.error.message);
-    } catch (error) {
-      throw new Error(`${page.name}: ${error.message}`);
-    }
+  async function check(group) {
+    let results = await Promise.all(group.map(async page => {
+      if (page.running) throw new Error(`Await the previous workflow for "${page.name}".`);
+      let browser = await page.opening;
+      let { error } = await browser.workflow(null);
+      if (error) return { error, participant: page.name };
+    }));
+    return results.find(Boolean) ?? {};
   }
 
   function finish(runId, executionId) {
@@ -66,10 +66,7 @@ export function createParticipants({ createControl, records, workerId, getRun })
       await finish(runId, executionId);
       return {};
     }
-    if (command.kind === 'check') {
-      await Promise.all([...pages.values()].map(check));
-      return {};
-    }
+    if (command.kind === 'check') return check([...pages.values()]);
     if (command.kind === 'open') {
       if (pages.size >= 8) throw new Error('A test can have at most eight additional participant tabs.');
       if ([...pages.values()].some(page => page.name === command.name))
@@ -105,11 +102,10 @@ export function createParticipants({ createControl, records, workerId, getRun })
     let page = lookup(command.id, runId, executionId);
     if (command.kind === 'close') {
       try {
-        await Promise.all([...pages.values()].filter(other => other === page || other.shared === page.id).map(check));
+        return await check([...pages.values()].filter(other => other === page || other.shared === page.id));
       } finally {
         await close(page);
       }
-      return {};
     }
     if (command.kind !== 'run') throw new Error('Unknown participant command.');
     if (page.running) throw new Error(`Await the previous workflow for "${page.name}".`);

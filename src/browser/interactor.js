@@ -190,6 +190,7 @@
  * Ordinary actions use DOM methods and synthetic events. For browser defaults such as Tab order or CSS hover, use [native browser behavior](guide.md#native-browser-actions).
  */
 
+import { visiblePoint } from './hit-test.js';
 import { Interactor as BrowserInteractor } from '../../vendor/interactor/lib/index.js';
 
 export class Interactor extends BrowserInteractor {
@@ -378,31 +379,7 @@ Interactor.defineAssertion(
 
 Interactor.defineAssertion(
   'visible',
-  () =>
-    ({ $ }) => {
-      let document = $.ownerDocument;
-      let window = document.defaultView;
-      if (!isDisplayed($, 0.1)) return false;
-      // Wrapped inline elements have several painted rectangles. Their union can
-      // contain whitespace, so check the visible part of each fragment instead.
-      return [...$.getClientRects()].some((rect) => {
-        let left = Math.max(0, rect.left),
-          top = Math.max(0, rect.top);
-        let right = Math.min(window.innerWidth, rect.right),
-          bottom = Math.min(window.innerHeight, rect.bottom);
-        if (right <= left || bottom <= top) return false;
-        let x = (left + right) / 2,
-          y = (top + bottom) / 2;
-        let inset = Math.min(1, (right - left) / 2, (bottom - top) / 2);
-        return [
-          [x, y],
-          [x, top + inset],
-          [x, bottom - inset],
-          [left + inset, y],
-          [right - inset, y],
-        ].some(([x, y]) => $.contains(document.elementFromPoint(x, y)));
-      });
-    },
+  () => ({ $ }) => isDisplayed($, 0.1) && Boolean(visiblePoint($)),
   '#{this} is not visible',
   '#{this} is visible',
 );
