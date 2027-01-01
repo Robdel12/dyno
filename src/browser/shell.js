@@ -5,6 +5,7 @@ import { liveChange } from './reporting.js';
 import { createBrowserCoverage } from './coverage.js';
 import { acceptAppConnections, channelFor } from './companion.js';
 
+let participantId = new URLSearchParams(location.search).get('participant');
 let root = '/__dyno__/';
 let id = () => [...crypto.getRandomValues(new Uint32Array(4))].join('-');
 let serialized = (error) => ({
@@ -46,8 +47,8 @@ let post = async (route, input = {}, signal) => {
         .map(({ id, output }) => ({ id, output })) };
     } else await flushViews();
   }
-  let body = JSON.stringify({ runId, connectionKey, ...input });
-  let requestSignal = route === 'assignment' ? signal ?? controller.signal
+  let body = JSON.stringify({ runId, connectionKey, ...(participantId && { participantId }), ...input });
+  let requestSignal = route === 'assignment' || input.operation === 'participant' ? signal ?? controller.signal
     : AbortSignal.any([AbortSignal.timeout(Math.max(20000, settings?.cleanupTimeout ?? 0)), ...(signal ? [signal] : [])]);
   for (let attempt = 0; ; attempt++) {
     try {
@@ -94,6 +95,7 @@ publisher.port1.onmessage = () => {
   void drainViews().catch((error) => console.error('Reporter connection:', error.message));
 };
 let publish = () => {
+  if (participantId) return;
   let view = {
     ...state,
     runId,
@@ -235,7 +237,15 @@ async function operate(current, message) {
     signal.throwIfAborted();
     if (resource !== current || current.finished || message.executionId !== current.id)
       throw new Error('This test execution has ended.');
-    if (message.operation === 'activate') {
+    if (message.operation === 'participant') {
+      if (participantId || !settings.owned) throw new Error('Participants require a managed browser and a primary test.');
+      await contextSync;
+      result = await post('operations', {
+        operation: 'participant', command: message.command, requestId: message.requestId,
+        context: context(current),
+        ...(message.command.kind === 'open' && { binding: current.binding }),
+      }, signal);
+    } else if (message.operation === 'activate') {
       await contextSync;
       assertCurrent(current, message.documentId, state.revision);
       result = await post(
@@ -433,6 +443,7 @@ window.addEventListener('message', (event) => {
   }
 });
 window.addEventListener('pagehide', () => {
+  if (participantId) return;
   // Retain the command stream for this document's lifetime, including long
   // pauses. Custom EventSource listeners alone do not prevent collection.
   stream?.close();
@@ -460,7 +471,7 @@ async function runtime(mode, timeout, index, testId, executionId = id(), binding
   frame.hidden = mode === 'discover';
   frame.tabIndex = mode === 'discover' ? -1 : 0;
   let current = {
-    frame,
+    frame, binding,
     id: executionId,
     documentId: null,
     finished: false,
@@ -482,6 +493,7 @@ async function runtime(mode, timeout, index, testId, executionId = id(), binding
   let deadline = AbortSignal.timeout(
     Math.min(2147483647, timeout + (mode === 'test' ? settings.cleanupTimeout + 1000 : 0)),
   );
+  if (participantId) current.started = Promise.withResolvers();
   current.result = new Promise((resolve, reject) => {
     let finish = (error, value) => {
       if (current.finished) return;
@@ -517,9 +529,9 @@ async function runtime(mode, timeout, index, testId, executionId = id(), binding
       if (message.kind === 'runtime-binding')
         frame.contentWindow.postMessage({ channel: 'dyno', kind: 'runtime-binding', runId,
           executionId: current.id, binding: binding ?? { fixtures: settings.fixtures } }, location.origin);
-      if (message.kind === 'output' && message.index === index)
+      if (!participantId && message.kind === 'output' && message.index === index)
         update({ type: 'test.output', index, entries: message.entries });
-      if (message.kind === 'location' && message.index === index)
+      if (!participantId && message.kind === 'location' && message.index === index)
         update({ type: 'test.location', index, path: message.path });
       if (message.kind === 'context') {
         current.documentId = message.documentId;
@@ -537,6 +549,7 @@ async function runtime(mode, timeout, index, testId, executionId = id(), binding
       }
       if (message.kind === 'runtime-ready') {
         current.ready = true;
+        if (participantId) current.started.resolve();
         startup.removeEventListener('abort', startupExpired);
       }
       if (message.kind === 'debug-paused') {
@@ -554,8 +567,11 @@ async function runtime(mode, timeout, index, testId, executionId = id(), binding
         operationQueue = operationQueue.then(() => cancellation);
       }
       if (message.kind === 'inspect') command({ command: 'inspect' });
-      if (message.kind === 'operation')
-        operationQueue = operationQueue.then(() => operate(current, message));
+      if (message.kind === 'operation') {
+        // A workflow can wait for another participant or for the primary test.
+        if (message.operation === 'participant') void operate(current, message);
+        else operationQueue = operationQueue.then(() => operate(current, message));
+      }
       if (message.kind === 'fatal') {
         let error = new Error(message.error.message);
         error.stack = message.error.stack;
@@ -650,7 +666,17 @@ async function paused() {
     controller.signal.removeEventListener('abort', abort);
   }
 }
-try {
+if (participantId) {
+  // A participant receives its owner's assignment. It never joins the scheduler.
+  window.__dynoStartParticipant = async input => {
+    ({ runId, connectionKey, settings } = input);
+    window.__dynoController = Object.freeze({ runId, capabilities: settings.capabilities });
+    state = createExecution(appSize());
+    let current = await runtime('participant', 2147483647, input.index, input.testId, input.executionId, input.binding);
+    await Promise.race([current.started.promise, current.result]);
+    window.__dynoDispatch = job => current.frame.contentWindow.__dynoWorkflow(job);
+  };
+} else try {
   if (
     typeof globalThis.AbortSignal?.timeout !== 'function' ||
     typeof globalThis.crypto?.getRandomValues !== 'function'

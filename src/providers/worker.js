@@ -29,14 +29,18 @@ async function perform(request) {
   if (stopping) throw new Error('The browser pool is stopping.');
   if (method === 'create') {
     if (sessions.has(workerId)) throw new Error('Browser worker already exists.');
+    let shared = input.share && sessions.get(input.share);
+    if (input.share && !shared) throw new Error('The shared session has closed.');
     let session = await openWorker(browser, input.plan, input.viewport,
-      () => reply({ kind: 'disconnected', workerId }),
-      (message) => reply({ kind: 'diagnostic', workerId, message: message.slice(0, 4000) }));
+      input.participant ? undefined : () => reply({ kind: 'disconnected', workerId }),
+      (message) => reply({ kind: 'diagnostic', workerId, message: message.slice(0, 4000) }), shared?.context);
     sessions.set(workerId, session);
     return session.identity;
   }
   let session = sessions.get(workerId);
   if (!session) throw new Error('Unknown browser worker.');
+  if (method === 'startParticipant') return session.startParticipant(input);
+  if (method === 'workflow') return session.workflow(input);
   if (method === 'open') await session.open(input.url);
   else if (method === 'activate') await session.activate();
   else if (method === 'reveal') await session.reveal();
@@ -48,7 +52,10 @@ async function perform(request) {
   }
   else if (method === 'native') return session.native(input);
   else if (method === 'resetNative') await session.resetNative(input);
-  else if (method === 'dispose') await session.stop();
+  else if (method === 'dispose') {
+    sessions.delete(workerId);
+    await session.stop();
+  }
   else throw new Error('Unknown browser operation.');
 }
 
@@ -74,7 +81,8 @@ process.on('message', (request) => {
     }
   };
   // Each context preserves native/capture ordering without blocking its peers.
-  if (request.workerId) {
+  // A browser workflow can itself request input or capture from this page.
+  if (request.workerId && !['workflow', 'startParticipant'].includes(request.method)) {
     let queued = (queues.get(request.workerId) ?? Promise.resolve()).then(work);
     queues.set(request.workerId, queued);
     let clear = () => { if (queues.get(request.workerId) === queued) queues.delete(request.workerId); };

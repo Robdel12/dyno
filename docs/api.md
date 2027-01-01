@@ -16,6 +16,14 @@ Signatures: [browser types](../types/index.d.ts), [configuration](../types/confi
 
 | API | Use |
 | --- | --- |
+| `TestContext.session` | Open a named participant in a managed browser. Pass `{ share: true }` for a new tab in the primary session. By default the new session has its own cookies and storage. |
+| `workflow` | Register a named function at module scope. It runs in the participant’s browser with its own app, Interactor, and signal. Only the primary test can create participants. |
+| `Workflow` | A reference returned by `workflow()`. Pass it to a participant’s `run()`. |
+| `Workflow.name` | The registered name used in timing and failure reports. |
+| `Participant` | One app window belonging to this test. Its page and session persist between workflows. |
+| `Participant.run` | Run one registered workflow. Await it before starting another in the same window. Inputs and results must be plain JSON, up to 64 KiB in and 1 MiB out. A workflow can also return nothing. |
+| `Participant.tab` | Open another tab sharing the participant’s cookies and local storage. Each tab has its own document and session storage. |
+| `Participant.close` | Close this window early. Closing an isolated session also closes its tabs. Dyno closes remaining participants at the end of the test. |
 | `TestContext.app` | Navigate, make session requests, capture images and inspect the current app window. |
 | `TestContext.I` | Interactor rooted in the current app document. Bind custom interactors to this instance. |
 | `TestContext.fixtures` | JSON-safe values returned by project setup. These are visible to browser code. |

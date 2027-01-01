@@ -802,3 +802,32 @@ test('captures a long document without resizing it', async ({app,I}) => {
     assert.deepEqual(pixel(181, 740), [20, 150, 80, 255]);
   },
 );
+
+test('element captures include a fractional panel flush with the document edge', managedOptions, async t => {
+  let fixture = await project(t, {
+    config: { browser, viewport: { width: 1440, height: 1000 } },
+    source: `
+      describe('Composer', () => {
+        test('captures the complete panel', async ({ app }) => {
+          await app.goto('/');
+          let panel = app.document.createElement('aside');
+          panel.style.cssText = 'position:fixed; bottom:0; right:0; width:600px; height:246.6px; background:red';
+          app.document.body.append(panel);
+          await app.screenshot('draft', { element: panel });
+        });
+        test('rejects real overflow', async ({ app }) => {
+          await app.goto('/');
+          let panel = app.document.createElement('aside');
+          panel.style.cssText = 'position:fixed; bottom:-1px; right:0; width:600px; height:246.6px';
+          app.document.body.append(panel);
+          await app.screenshot('clipped', { element: panel });
+        });
+      });`,
+  });
+  let result = await fixture.run().completion;
+  let [draft, overflow] = result.events.filter(event => event.type === 'test');
+  assert.equal(draft?.status, 'passed', draft?.error?.message ?? result.stderr);
+  let [image] = draft.attachments;
+  assert.deepEqual([image.width, image.height], [600, 247]);
+  assert.match(overflow?.error?.message ?? result.stderr, /bounds must fit/);
+});

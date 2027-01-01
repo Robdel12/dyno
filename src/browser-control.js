@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { validViewport } from './browser/viewport.js';
 import { finishesDialog, nativeCapabilities, normalizeNative } from './native.js';
+import { createParticipants } from './participants.js';
 import { createObserver } from './observer.js';
 
 let problem = (status, message) => Object.assign(new Error(message), { status });
@@ -130,7 +131,7 @@ function appImage({ bytes, fullSize }, metrics, options) {
   return { bytes: PNG.sync.write(image), width, height, pixelRatio };
 }
 
-export function createBrowserControl({ artifactsDir, workerId = '0', onReplaced = () => {}, getRun, getView, getAttachment, onView, onCommand, onCommandResult, onConnection = () => {} }) {
+export function createBrowserControl({ artifactsDir, workerId = '0', onReplaced = () => {}, getRun, getView, getAttachment, onView, onCommand, onCommandResult, onConnection = () => {}, child = false }) {
   let session, launchKey, ownedRun;
   let connections = new Map(),
     contexts = new Map(),
@@ -141,6 +142,7 @@ export function createBrowserControl({ artifactsDir, workerId = '0', onReplaced 
     nativeRequests = new Map(),
     requests = new Map(),
     canceled = new Set();
+  let participants;
   let pending = new Set();
   let observerBytes = 0;
   let reserveObserverBytes = (bytes) => {
@@ -303,7 +305,11 @@ export function createBrowserControl({ artifactsDir, workerId = '0', onReplaced 
         throw problem(409, 'Open the test browser URL to run updated tests.');
       broadcast(runId, 'command', { command: 'reload' });
     },
+    async closeParticipants(runId, executionId) {
+      await participants?.finish(runId, executionId);
+    },
     async finish(runId) {
+      await participants?.finish(runId);
       invalidate(runId, true);
       await resetNative(runId);
       releaseRequests(runId);
@@ -318,6 +324,13 @@ export function createBrowserControl({ artifactsDir, workerId = '0', onReplaced 
             record.status === 'committed',
         )
         .map((record) => record.metadata);
+    },
+    transferAttachments(destination) {
+      for (let record of records.values()) {
+        if (record.status !== 'committed') continue;
+        destination.set(record.id, record);
+        records.delete(record.id);
+      }
     },
     acceptAttachments(runId, executionId) {
       for (let record of records.values()) {
@@ -426,6 +439,12 @@ export function createBrowserControl({ artifactsDir, workerId = '0', onReplaced 
         request.method !== 'POST'
       )
         return false;
+      if (input.participantId) {
+        if (!participants || !['context','operations','operations/cancel','attachments/commit','attachments/discard'].includes(route))
+          throw problem(403, 'Invalid participant operation.');
+        let { participantId, ...body } = input;
+        return participants.route(input).handle(route, url, request, response, body);
+      }
       if (route === 'control') {
         if (!connections.has(input.runId) || !commands.includes(input.command))
           throw problem(400, 'Unknown reporter command or run.');
@@ -559,6 +578,19 @@ export function createBrowserControl({ artifactsDir, workerId = '0', onReplaced 
         );
         return true;
       }
+      if (input.operation === 'participant') {
+        if (child || !connection.owned || !input.context?.executionId ||
+            contexts.get(input.runId)?.executionId !== input.context.executionId)
+          throw problem(409, 'Participants require an active managed execution.');
+        rememberRequest(input, 'Duplicate participant operation.');
+        participants ??= createParticipants({
+          workerId, getRun,
+          createControl: () => createBrowserControl({ workerId, getRun, artifactsDir, child: true }),
+          records,
+        });
+        send(await participants.command(session, url.origin, input));
+        return true;
+      }
       if (input.operation === 'activate') {
         if (!connection.owned || !session?.capabilities.screenshot)
           throw problem(422, 'Screenshots require an owned browser provider.');
@@ -578,6 +610,7 @@ export function createBrowserControl({ artifactsDir, workerId = '0', onReplaced 
       if (input.operation === 'reset-native') {
         if (typeof input.executionId !== 'string' || !input.executionId)
           throw problem(400, 'Native cleanup needs a test execution.');
+        await participants?.finish(input.runId, input.executionId);
         if (connection.owned) await resetNative(input.runId, input.executionId);
         send({});
         return true;
@@ -776,6 +809,7 @@ export function createBrowserControl({ artifactsDir, workerId = '0', onReplaced 
     },
     async close() {
       closed = true;
+      await participants?.finish();
       for (let runId of connections.keys()) invalidate(runId, true);
       for (let listeners of streams.values()) for (let { response } of listeners) response.end();
       await Promise.allSettled([...pending]);

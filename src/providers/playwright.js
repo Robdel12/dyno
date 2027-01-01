@@ -50,7 +50,7 @@ async function plainWindow(browser, options) {
   return closingOnFailure(context, async () => ({ context, page: context.pages()[0] ?? await context.newPage() }));
 }
 
-export async function open(browser, plan, viewport, onExit, onDiagnostic = () => {}) {
+export async function open(browser, plan, viewport, onExit, onDiagnostic = () => {}, sharedContext) {
   let chromium = chromiumFamily(plan.name);
   let options = {
     viewport,
@@ -61,10 +61,12 @@ export async function open(browser, plan, viewport, onExit, onDiagnostic = () =>
     ...(plan.hasTouch !== undefined ? { hasTouch: plan.hasTouch } : {}),
     ...(plan.userAgent !== undefined ? { userAgent: plan.userAgent } : {}),
   };
-  let { context, page } = chromium && !plan.headless
+  let { context, page } = sharedContext
+    ? { context: sharedContext, page: await sharedContext.newPage() }
+    : chromium && !plan.headless
     ? await backgroundWindow(browser, options) : await plainWindow(browser, options);
   try {
-    context.on('requestfailed', (request) => {
+    if (!sharedContext) context.on('requestfailed', (request) => {
       if (new URL(request.url()).pathname === '/__dyno__/stream')
         onDiagnostic(`Controller event stream: ${request.failure()?.errorText ?? 'request failed'}`);
     });
@@ -76,7 +78,8 @@ export async function open(browser, plan, viewport, onExit, onDiagnostic = () =>
     page.setDefaultTimeout(15000);
     let stop = async () => {
       closing = true;
-      await context.close();
+      if (!sharedContext) return context.close();
+      await Promise.all([page.close(), companion?.close()]);
     };
     // Chromium renders, captures, and takes input in a background tab, so it
     // never needs to raise the window. Other engines still bring the app forward.
@@ -97,6 +100,16 @@ export async function open(browser, plan, viewport, onExit, onDiagnostic = () =>
     let companion;
     let liveCompanions = () => companion && !companion.isClosed() ? [companion] : [];
     return Object.freeze({
+      context,
+      async startParticipant(binding) {
+        if (!companion) throw new Error('Participant controller did not open.');
+        await companion.waitForLoadState('load');
+        await companion.evaluate(input => window.__dynoStartParticipant(input), binding);
+      },
+      async workflow(job) {
+        if (!companion || page.isClosed()) throw new Error('The participant window closed.');
+        return companion.evaluate(input => window.__dynoDispatch(input), job);
+      },
       identity: Object.freeze({
         provider: 'playwright',
         name: plan.name,
@@ -192,7 +205,8 @@ export async function open(browser, plan, viewport, onExit, onDiagnostic = () =>
       stop,
     });
   } catch (error) {
-    await context.close();
+    if (sharedContext) await page.close();
+    else await context.close();
     throw error;
   }
 }

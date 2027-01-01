@@ -83,6 +83,35 @@
  *
  * Every test and hook belongs inside a `describe`. You can nest suites or have several at the top level. Suite definitions are synchronous; put async work in hooks or tests.
  *
+ * ## Test two people together
+ *
+ * For a live conversation, keep the agent in the main window and open a visitor with `session()`. Register the visitor’s work at module scope. Each step inside that function runs in the visitor’s browser.
+ *
+ * ```js
+ * import { describe, test, workflow } from '@dyno-test/dyno';
+ *
+ * let ask = workflow('Ask for help', async ({ app, I }, question) => {
+ *   await app.goto('/chat');
+ *   await I.find('Message').then.fill(question);
+ *   await I.click('Send');
+ * });
+ *
+ * describe('Inbox', () => {
+ *   test('receives a visitor question', async ({ app, I, session }) => {
+ *     await app.goto('/inbox');
+ *     let visitor = await session('Visitor');
+ *     await visitor.run(ask, 'When do you open?');
+ *     await I.find('When do you open?').rendered();
+ *   });
+ * });
+ * ```
+ *
+ * Pass data explicitly. A workflow loads its own copy of the test module, so it can't close over the test’s variables. Each participant gets the same project fixtures and backend. Hooks run once in the primary window. All participants share the test deadline.
+ *
+ * Use `await visitor.tab('Another tab')` for the same visitor or `await session('Second inbox', { share: true })` for the same agent. Grant clipboard permissions from the session’s first window. Use `await visitor.close()` to test someone leaving early.
+ *
+ * Participants require a managed browser. A test can have up to eight additional windows open, each with a unique name. Manual runs that call `session()` fail with an explanation.
+ *
  * ## Set up and clean up
  *
  * `beforeEach` runs from the outer suite inward. `afterEach` runs from the inner suite outward, including after failure for suites the test entered. Cleanup gets fresh APIs and its own budget, so one failed assertion doesn't use up the cleanup time.

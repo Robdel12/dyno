@@ -5,14 +5,14 @@ let none = Object.freeze([]);
 // accepting a form submission has already replaced the app document.
 export let finishesDialog = kind => kind === 'dialog-result' || kind === 'dialog-cancel';
 
-export function nativeCapabilities(name = null) {
+export function nativeCapabilities(name = null, shared = false) {
   let chromium = ['chromium', 'chrome', 'edge'].includes(name);
   let managed = chromium || ['firefox', 'webkit'].includes(name);
   return Object.freeze({
     keyboard: managed,
     pointer: managed,
     network: managed,
-    permissions: chromium
+    permissions: shared ? none : chromium
       ? clipboard
       : name === 'webkit'
         ? Object.freeze(['clipboard-read'])

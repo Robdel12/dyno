@@ -1,3 +1,4 @@
+import { sessions, runWorkflow } from './participants.js';
 import { getSuite } from './registry.js';
 import { failureRecord, failureOutcome } from '../failures.js';
 import { testDescriptor } from '../suite.js';
@@ -339,6 +340,8 @@ export async function boot() {
       )
         debugResume?.();
     });
+    let participant = parameters.get('mode') === 'participant';
+    let hasParticipants = false;
     let contextFor = (signal) => {
       let step = (name, work) => {
         signal.throwIfAborted();
@@ -385,6 +388,10 @@ export async function boot() {
       );
       return Object.freeze({
         app,
+        ...(!participant && { session: sessions((name, command) => {
+          hasParticipants = true;
+          return step(name, () => operation({ operation: 'participant', command }, undefined, undefined, signal));
+        }) }),
         step,
         I: createInteractor(app, signal, settings.expectTimeout),
         signal,
@@ -407,6 +414,25 @@ export async function boot() {
     let beforeEachNumber = 0;
     let afterEachNumber = 0;
     let context = contextFor(controller.signal);
+    if (participant) {
+      phase = 'test';
+      window.__dynoWorkflow = async job => {
+        try {
+          controller.signal.throwIfAborted();
+          // Inputs arrive from the companion window. Give fixtures plain objects in this realm.
+          let result = job ? await abortable(runWorkflow(context, structuredClone(job)), controller.signal) : {};
+          requireFinishedOperations(controller.signal);
+          await checkpoint();
+          controller.signal.throwIfAborted();
+          return result;
+        } catch (error) {
+          return { error: serialize(error) };
+        }
+      };
+      await navigate('/__dyno__/blank', controller.signal, true);
+      send('runtime-ready');
+      return;
+    }
     let remaining = Number(parameters.get('deadline')) - Date.now();
 
     let executionExpired = () => {
@@ -466,6 +492,15 @@ export async function boot() {
         activeController.abort(error);
       };
       cleanupDeadline.addEventListener('abort', cleanupExpired, { once: true });
+      if (hasParticipants && failures.length) {
+        // A cancelled workflow must stop before a cleanup hook touches its app.
+        try {
+          await operation({ operation: 'participant', command: { kind: 'finish' } }, undefined, undefined, cleanup.signal);
+          hasParticipants = false;
+        } catch (error) {
+          recordFailure(error, 'cleanup');
+        }
+      }
       for (let scope of [...entered].reverse()) {
         if (cleanup.signal.aborted) break;
         for (let hook of scope.afterEach) {
@@ -493,6 +528,10 @@ export async function boot() {
       activeController = drain;
       try {
         phase = 'drain';
+        if (hasParticipants && failures.length === 0) {
+          let signal = AbortSignal.any([cleanup.signal, drain.signal]);
+          await operation({ operation: 'participant', command: { kind: 'check' } }, undefined, undefined, signal);
+        }
         await timings.measure('drain', 'Deliver queued app errors', () => checkpoint(), {
           signal: AbortSignal.any([cleanup.signal, drain.signal]),
         });
