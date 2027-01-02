@@ -1,6 +1,6 @@
 /**
  * @guide app-server Connect your app server
- * Give Dyno the command you already use to start your app and its URL. Your server still handles routes, assets, API calls, and hot reload.
+ * Use the same dev server you already run. Your app keeps its routes, API and hot reload.
  *
  * ```js
  * export default {
@@ -13,27 +13,27 @@
  * };
  * ```
  *
- * Pick a line your server prints once it’s listening. Set `ready` to that text or a regular expression that matches it. Dyno then sends a HEAD request. Even a 401 or 404 tells Dyno the server is answering. There's no fixed startup sleep.
+ * Set `ready` to text or a regex that matches your server’s startup message. Dyno then sends a HEAD request. Even a 401 or 404 tells us the server’s up.
  *
  * ## Start and stop
  *
- * Dyno reuses a responding server only with `reuseExistingServer: true` and leaves it running afterward. Otherwise, it starts `command` in `cwd` with `env`. Use a shell string or an argv array such as `['node', 'server.js']`.
+ * With `reuseExistingServer: true`, Dyno leaves an existing server alone. Otherwise it runs `command` in `cwd` with `env`. Pass a string or an array like `['node', 'server.js']`.
  *
- * When a run ends or fails, Dyno stops the processes it started, including descendants. Dyno gives them time to exit before forcing them to stop. Reused servers and manually opened browsers remain yours.
+ * Dyno stops what it starts, including child processes.
  *
  * ## How the app reaches the browser
  *
- * The browser loads Dyno's gateway, which forwards app requests and WebSockets to `webServer.url`. The app fills the main window. Tests load in a companion window and read the app's DOM directly. A small injected script reports readiness and errors and hosts the reporter iframe. Your app needs no test imports.
+ * Dyno forwards requests and WebSockets to `webServer.url`. Your app gets the full window. Tests run in a second window and read the app’s DOM directly. A small script reports errors and loads the reporter.
  *
- * Redirects to the app are rewritten to the gateway origin. Dyno translates same-origin Origin/Referer headers and matching cookie domains, preserving cookie security attributes. External redirects stay external.
+ * Dyno rewrites local redirects, origin headers and matching cookie domains. It preserves cookie security flags and leaves external redirects alone.
  *
- * The app receives `DYNO_URL`, the gateway origin. Use it as your public URL for OAuth or WebAuthn. The browser sees that origin and your app server receives its own Host header. Root-relative URLs work best.
+ * For OAuth or WebAuthn, use `DYNO_URL` as your app’s public URL. That’s the origin the browser sees.
  *
  * ## If the app blocks the runner
  *
- * Dyno preserves CSP and isolation headers and uses an existing script nonce when available. Give your app an explicit test configuration if it blocks injection, the reporter iframe, or same-origin window access. Changing isolation policy or navigating cross-origin can disconnect the companion and is unsupported.
+ * Dyno keeps your CSP and isolation headers and reuses an existing script nonce. Check that your test config allows the script, reporter iframe and same-origin window access. Visiting another origin can disconnect the test.
  *
- * The gateway accepts UTF-8 HTML, including gzip, deflate, and Brotli, up to 10 MB decoded. See [current limits](guide.md#current-limits) for origin and browser requirements.
+ * Use UTF-8 HTML under 10 MB decoded. Gzip, deflate and Brotli work. [See limits](guide.md#current-limits).
  */
 
 import http from 'node:http';

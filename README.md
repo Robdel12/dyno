@@ -1,20 +1,20 @@
 # Dyno
 
-Dyno runs acceptance tests in your browser. Write the steps someone takes in your app, then check what changed for them. [Interactor.js](https://github.com/wwilsman/interactor.js) finds controls and waits for the result right there in the browser.
+Dyno runs acceptance tests right alongside your app in the browser. [Interactor.js](https://github.com/wwilsman/interactor.js) finds the controls and waits for the result, so each step saves a round trip to Node.
 
 [Write your first test](https://robdel12.github.io/dyno/next/guides/getting-started/) · [How to write a good test](https://robdel12.github.io/dyno/next/guides/philosophy/) · [Move from Playwright](https://robdel12.github.io/dyno/next/guides/playwright/) · [Markdown for agents](https://robdel12.github.io/dyno/next/llms.txt)
 
 ## Try it in your app
 
-You'll need Node 24+. For unreleased changes, including builds before the first npm release, use `npm install --save-dev github:Robdel12/dyno` in place of the first command.
+You’ll need Node 24 or newer. Install from GitHub for the latest changes. Once we publish to npm, you can use `npm install --save-dev @dyno-test/dyno` instead.
 
 ```sh
-npm install --save-dev @dyno-test/dyno
+npm install --save-dev github:Robdel12/dyno
 npx dyno init
 npx dyno install
 ```
 
-Set your app’s command and URL in `dyno.config.js`. Replace the starter test with a workflow from your app. Here’s one for a contact form.
+Set your app’s start command and URL in `dyno.config.js`. Then try something you do in the app, like saving a contact.
 
 ```js
 import { describe, test } from '@dyno-test/dyno';
@@ -29,7 +29,9 @@ describe('Contacts', () => {
 });
 ```
 
-Run `npx dyno` for headless tests or `npx dyno --ui` to inspect the app. Add `--watch` to rerun edits. Commit your lockfile to keep the tested Dyno revision. Each test gets fresh documents. Your app still needs to reset cookies, storage and database records.
+Run `npx dyno` or open the reporter with `npx dyno --ui`. Pick a test and open **Timings** to see where the time went. Add `--watch` to rerun as you edit.
+
+Each test gets a fresh page. You’re still responsible for clearing cookies, storage and database records.
 
 The [guide](docs/guide.md), [browser setup](docs/browsers.md) and [API reference](docs/api.md) come with Dyno. Read [the vision](vision.md) for why the tests run in the browser.
 

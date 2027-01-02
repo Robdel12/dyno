@@ -5,8 +5,9 @@ let releaseVersion = `v${metadata.version}`;
 let releasePath = `/dyno/${releaseVersion}/`;
 
 describe('Documentation', () => {
-  test('compares pulls on the homepage and finds the timing breakdown', async ({ app, I }) => {
+  test('compares runs on the homepage and finds the timing breakdown', async ({ app, I }) => {
     await app.goto('/dyno/next/');
+    await app.screenshot('docs-home', { animations: 'disabled' });
     let sheet = I.scope('$(figure[aria-label="Example test runs"])');
     await sheet.click('Compare runs');
     await sheet.find(/The import went from 1.24 s to 180 ms/).rendered();
@@ -27,9 +28,9 @@ describe('Documentation', () => {
     await I.scope('12 tests @ 1.33 s').assert(({ $ }) => $.scrollWidth <= $.clientWidth, 'Expected the entire chart note to fit');
   });
 
-  test('moves from the first example to a Playwright migration', async ({ app, I }) => {
+  test('finds the Playwright migration guide and its limits from the homepage', async ({ app, I }) => {
     await app.goto('/dyno/next/');
-    await I.scope('$(main)').click('move a test from Playwright');
+    await I.scope('$(main)').click('Move from Playwright');
     await I.find('$(h1)').text('Move from Playwright');
     let guide = I.scope('$(main)');
     await guide.assert(({ $ }) => $.textContent.includes('@playwright/test') && $.textContent.includes('@dyno-test/dyno'));
@@ -41,7 +42,7 @@ describe('Documentation', () => {
     await app.goto('/dyno/next/api/readme/');
     await I.scope('$(main)').click('Application');
     await I.find('$(h1)').text('Application');
-    await I.scope('$(main)').assert(({ $ }) => $.textContent.includes('Navigate to a same-origin app path'));
+    await I.scope('$(main)').find(/Open a page on your app/).rendered();
     await app.screenshot('docs-api-desktop');
     await app.goto('/dyno/next/api/dyno/interfaces/testdescriptor/');
     await I.scope('$(tr:has(#property-skipreason))').assert(({ $ }) => $.textContent.includes('null'));

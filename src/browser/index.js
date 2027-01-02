@@ -78,55 +78,28 @@
 
 /**
  * @guide overview Browser tests, in the browser
- * Dyno runs your tests right next to your app. Clicks, typing and assertions stay in the browser, so you skip the round trip to Node on every step. Built-in timings show you which tests are slow and where the time went.
+ * Dyno runs your tests right alongside your app. You can fill out a form, hit Save and check the result without a trip back to Node for every step.
  *
  * ## How fast is it?
  *
- * We ran both tests in the [contact demo](../examples/demo) 50 times each. **100 test executions took 5.83 seconds**, including starting the app, launching Chromium, writing reports and shutting everything down.
+ * We ran both tests in our contact demo 50 times each on one Chromium worker. All **100 took 5.83 seconds**, startup and cleanup included. That’s the median of five runs. [Try it yourself](guide.md#time-the-contact-demo).
  *
- * That’s the median of five runs on an M4 Max with one headless Chromium worker and Node 24. The demo is small. One test fills out a form, saves it over HTTP and checks the response on screen. The other opens a fresh page and checks the form is empty. [Try the same run](guide.md#time-the-contact-demo), then measure a workflow in your own app.
+ * ## What’s taking so long?
  *
- * ## Where did the time go?
+ * We named Dyno after the graph you get when you put a car on the rollers. Here, the line climbs as tests finish. Click the flat spot to find the slow one, then hit **Compare runs**.
  *
- * Dyno gets its name from the dyno graph you get after putting a car on the rollers. Each test run draws a curve. It climbs as tests finish. A long, flat stretch tells you one test took a while.
+ * Run `npx dyno --ui`, pick a test and open **Timings**. You’ll see how long each hook, page load and screenshot took.
  *
- * In the example, importing 500 contacts takes 1.24 seconds. Choose **Compare runs** to see the same test take 180 milliseconds. The dotted line is the previous run. You can see exactly where the two runs pulled apart.
- *
- * Run `npx dyno --ui` and open **Slowest tests** in the reporter. Pick a test and open **Timings**. Was it the setup hook, the page load or the screenshot? Dyno records those timings automatically. Give a workflow a name with `step()` to see how long it took from the click to the result.
- *
- * ```js
- * await step('Save contact', async () => {
- *   await I.find('Name').then.fill('Robert');
- *   await I.click('Save');
- *   await I.find('Contact saved').visible();
- * });
- * ```
- *
- * If the tests are quick but the command still takes forever, [check the session timings](guide.md#read-the-numbers). They include work outside the tests, like building the test bundle, waiting for your server and cleaning up.
- *
- * ## Test what people do in your app
- *
- * That last assertion checks the confirmation. If you’re fixing a bug where a saved contact disappears after a refresh, reopen the list and look for Robert. The confirmation alone would’ve missed it.
- *
- * [Interactor.js](https://github.com/wwilsman/interactor.js) reads the app’s DOM directly and waits for the result. Open DevTools to debug the test where it runs. The app keeps its full viewport while you inspect it.
- *
- * [Write your first test](guide.md#write-your-first-test) or [move a test from Playwright](guide.md#move-from-playwright).
- *
- * ## Where to go next
- *
- * - [How to write a good test](guide.md#how-to-write-a-good-test) explains what to assert and what Dyno checks for you.
- * - [Browser setup](browsers.md) covers managed browsers and opening the test URL yourself.
- * - [Work with a coding agent](guide.md#work-with-a-coding-agent) covers writing tests, reading failures and checking a fix.
- * - [API reference](api.md) lists the functions, options and types you can use.
+ * [How to write a good test](guide.md#how-to-write-a-good-test) · [Move from Playwright](guide.md#move-from-playwright) · [API reference](api.md) · [Docs for agents](guide.md#work-with-a-coding-agent)
  */
 
 /**
  * @guide philosophy How to write a good test
- * Start with the bug you’d hate to ship. Imagine a customer changes their email address, sees “Saved”, then comes back tomorrow and finds their old address. What would your test need to do to catch that?
+ * You change your email, hit Save and see “Profile saved”. You come back tomorrow and there’s your old email. A test that stopped at “Profile saved” would’ve passed.
  *
- * ## Check the promise you made
+ * ## Reopen the profile
  *
- * Use a test account that starts with a different address. Change it through the form, then open the profile again. If the app only changed what’s on screen, the last assertion will fail.
+ * [Sign in](guide.md#set-up-real-app-data) with a different email so you can tell whether the change stuck.
  *
  * ```js
  * import { describe, test } from '@dyno-test/dyno';
@@ -144,42 +117,40 @@
  * });
  * ```
  *
- * This example assumes your [test setup](guide.md#set-up-real-app-data) signs in a fresh account. If the account already has that email, a broken Save button could go unnoticed. Pick data that makes the change obvious.
+ * The last line catches the bug. Run the test before you fix it. If it passes, you’ve still got work to do.
  *
- * For a bug about another person seeing the change, [open a second session](guide.md#test-two-people-together) and check their view. For an email delivery bug, check the message in a test mailbox. A banner saying “Sent” only tells you what the sender saw.
+ * If someone else should see the change, [check their view](guide.md#test-two-people-together). If they should get an email, check the test inbox.
  *
- * ## Let the app tell you when it’s ready
+ * ## Wait for what you need
  *
- * `app.goto()` waits for the document. Your app might still be loading the profile. Interactor waits for the field and retries an assertion until it matches or reaches its deadline. Await each action and check the state you actually need next.
+ * `app.goto()` waits for the document. Your app might still be loading the profile. Interactor waits for the field and retries the assertion until it matches or times out.
  *
- * A sleep makes a fast run slower and still fails on a slow machine. If a test flakes, look for a missing signal, shared data or a request that outlived the previous test. [Run it repeatedly](guide.md#repeat-while-developing) while you work out which one.
+ * Skip the sleep. If the test flakes, [repeat it](guide.md#repeat-while-developing) and check for shared data or requests left over from the last test.
  *
  * ## Choose where to test
  *
- * - For a discount calculation, give the function a few prices and check the totals.
- * - For an API used by another service, send a real request and check the response.
- * - For a checkout flow, use the browser. Fill out the form, place the order and check the receipt.
+ * Test the discount math with a few prices. Test an API with a real request. For checkout, use the browser and check the receipt.
  *
- * It’s fine to set up an order through a factory when you’re testing a refund. If you’re testing checkout, creating that order through the factory would skip the part you care about. Keep your own code real. Fake an external service, the clock or randomness when you need control over it.
+ * I’d happily use a factory to create an order for a refund test. For checkout, that’d skip the whole point of the test. Keep your app code real. Fake an outside service, time or randomness when you need to.
  *
  * ## What Dyno enforces
  *
- * Dyno requires named suites and unique test names within a suite. It rejects focused tests in CI by default. It reports application errors and fails required operations a browser can’t perform. A fresh document gives each test a clean page, but cookies, local storage and database records can carry over. [Reset the state your test depends on](guide.md#set-up-and-clean-up).
+ * Dyno requires named suites and unique test names within each suite. It reports app errors, fails a test if the browser can’t do what it requires and rejects `.only` in CI by default.
  *
- * Dyno can’t tell whether you chose the right assertion. Before you trust a new regression test, reproduce the bug with it. Read the failure, make the fix and run the test again. If the test passed before the fix, you’ve got more work to do.
+ * Each test gets a fresh page. Cookies, storage and database records can stick around. [Reset what your test uses](guide.md#set-up-and-clean-up).
  */
 
 /**
  * @guide playwright Move from Playwright
- * Pick one Playwright test you trust. Run it once and write down what it proves, including any checks after navigation or reload. Keep that outcome the same while you move it.
+ * Start with a Playwright test you trust. What would have to break for it to fail? Make sure the Dyno test catches the same bug.
  *
  * ## Set up your app
  *
- * Follow [Write your first test](guide.md#write-your-first-test) to install Dyno and point `webServer` at your app. Keep your existing app server and test data. Put the new test in `tests/browser` and keep your old runner from collecting that directory.
+ * [Install Dyno](guide.md#write-your-first-test) and use your existing server and test data. Keep Playwright out of Dyno’s `tests/browser` directory.
  *
- * ## Port one workflow
+ * ## Save a contact
  *
- * Here’s a Playwright Test example for a form that shows a confirmation after saving.
+ * Here’s the Playwright test.
  *
  * ```js
  * import { test, expect } from '@playwright/test';
@@ -192,7 +163,7 @@
  * });
  * ```
  *
- * Here’s the same workflow in `tests/browser/contacts.test.js`.
+ * Here’s the Dyno version in `tests/browser/contacts.test.js`.
  *
  * ```js
  * import { describe, test } from '@dyno-test/dyno';
@@ -207,7 +178,7 @@
  * });
  * ```
  *
- * `I` finds the field by its label and the button by its text. If there are two Save buttons, [scope the interaction](guide.md#work-within-a-component) to the form you mean. When the accessible role or name is part of the requirement, keep an explicit check for it. Text alone doesn’t prove either one.
+ * `I` finds Name by its label and Save by its text. Two Save buttons? [Scope the search](guide.md#work-within-a-component) to the form. If you’re testing the accessible role or name, check it explicitly.
  *
  * ## What changes in Dyno
  *
@@ -220,9 +191,9 @@
  * | Node fixtures and database clients | Keep them in [Node setup](guide.md#set-up-real-app-data). Pass plain data into the test. |
  * | Screenshot comparisons | `app.screenshot` captures a PNG. Keep the service or tool that compares it to a baseline. |
  *
- * A Playwright Test fixture usually gives you a fresh browser context per test. Dyno gives you fresh documents. If you relied on context isolation for sign-out, reset cookies and storage explicitly. Run the new test twice, then alongside another test that signs in as a different user.
+ * Playwright Test usually gives each test a fresh browser context. Dyno gives it fresh documents. Reset cookies and storage yourself. Try running the test twice, then after a test that signs in as someone else.
  *
- * ## Check the cutover
+ * ## Run both tests
  *
  * ```sh
  * npx dyno --file contacts.test.js --ui
@@ -230,29 +201,29 @@
  * npx dyno
  * ```
  *
- * Compare browsers, assertions, screenshots and skipped cases. [Check the limits](guide.md#current-limits) before deleting a test that depends on cross-origin access or a browser feature. For a speed comparison, use the same app build, data, workers and capture settings. Include startup and cleanup.
+ * Compare the assertions, browsers, screenshots and skips. [Check the limits](guide.md#current-limits) before removing the old test. For speed, use the same build, data, workers and screenshots. Count startup and cleanup too.
  *
- * Once the replacement covers the original behavior, remove the old test. When the last one moves, update your test command and CI, then remove unused Playwright Test config and dependencies. Dyno includes `playwright-core` for managed browsers. You don’t need to import it.
+ * Once the last test moves, update CI and remove the Playwright Test config and dependency. Dyno includes `playwright-core` for managed browsers.
  */
 
 /**
  * @guide api-overview API reference
- * Most tests need two imports from `@dyno-test/dyno`, [describe](api/dyno/variables/describe/) and [test](api/dyno/variables/test/). Put your test inside a suite. Dyno passes a [TestContext](api/dyno/interfaces/testcontext/) to the test and its hooks.
+ * Import [describe](api/dyno/variables/describe/) and [test](api/dyno/variables/test/) from `@dyno-test/dyno`. Tests and hooks receive a [TestContext](api/dyno/interfaces/testcontext/).
  *
  * ## In the browser
  *
- * - [Application](api/dyno/interfaces/application/) is the `app` you use to navigate, make requests, take screenshots and inspect the page.
- * - [Interactor](api/dyno/classes/interactor/) is the `I` you use to find controls and check results. [defineInteractor](api/dyno/functions/defineinteractor/) lets you name actions your team repeats.
- * - [workflow](api/dyno/functions/workflow/) runs a named task in a [participant](api/dyno/interfaces/participant/) window. Use it for a second person or another tab.
- * - [NativeBrowser](api/dyno/interfaces/nativebrowser/) handles browser behavior such as real Tab navigation and CSS hover.
+ * - [Application](api/dyno/interfaces/application/) is `app`. Open pages, make requests and take screenshots.
+ * - [Interactor](api/dyno/classes/interactor/) is `I`. Find controls and check results. Use [defineInteractor](api/dyno/functions/defineinteractor/) to share actions.
+ * - A [Participant](api/dyno/interfaces/participant/) runs a [workflow](api/dyno/functions/workflow/) in its own window.
+ * - [NativeBrowser](api/dyno/interfaces/nativebrowser/) handles things like Tab order and CSS hover.
  *
  * ## In Node
  *
- * - [Config](api/config/interfaces/config/) describes your app and run options. [ProjectSetup](api/config/interfaces/projectsetup/) prepares data and resources before a run.
- * - [Fixture helpers](api/fixtures/readme/) connect browser tests to the factories in your app.
- * - [Coverage helpers](api/coverage/readme/) add counters to your app build so you can see which code ran.
+ * - [Config](api/config/interfaces/config/) tells Dyno how to start your app. [ProjectSetup](api/config/interfaces/projectsetup/) prepares the data.
+ * - [Fixture helpers](api/fixtures/readme/) let tests call your app’s factories.
+ * - [Coverage helpers](api/coverage/readme/) track which code ran.
  *
- * If you’re setting up a project, [write your first test](guide.md#write-your-first-test) first.
+ * New here? [Write your first test](guide.md#write-your-first-test).
  */
 
 /**
@@ -274,25 +245,25 @@
 
 /**
  * @guide limits Current limits
- * Dyno tests web UI. Keep platform UI tests for native iOS and macOS apps, and real-device checks for behavior a desktop viewport can't prove.
+ * Dyno tests web apps. Check native UI and device-specific behavior on the device.
  *
  * ## Browser support
  *
- * The runner needs ES2022 and modern APIs, including `AbortSignal.timeout`, `AbortSignal.any`, `Promise.withResolvers`, `crypto.getRandomValues`, and `EventSource`. Older browsers, including historical WebOS builds, need compatibility work. Phones, iOS, and TVs still need verification of companion popups and background execution. See [browser setup](browsers.md#known-limits).
+ * You’ll need ES2022, `AbortSignal.timeout`, `AbortSignal.any`, `Promise.withResolvers`, `crypto.getRandomValues` and `EventSource`. On phones and TVs, [check popups and background tabs](browsers.md#known-limits).
  *
- * Ordinary Interactor actions use DOM methods and synthetic events. Use explicit native actions for browser defaults or trusted input. Dyno doesn’t reach into closed shadow roots, manage downloads, record test videos, compare visual baselines or serve the gateway over HTTPS.
+ * Interactor uses DOM events. Use [native actions](guide.md#native-browser-actions) for browser defaults. Dyno can’t reach closed shadow roots, manage downloads, record video or compare screenshots.
  *
  * ## App origins and isolation
  *
- * The gateway uses HTTP. Secure cookies and secure-context features may need a different test origin. HTML routes, including fixtures, need the app's opener and agent-cluster isolation headers. Changing policy can disconnect the companion even on the same origin.
+ * The gateway serves HTTP. Check your origin if secure cookies or secure browser APIs fail. Keep opener and agent-cluster headers consistent across pages and fixtures.
  *
- * Avoid changing `window.name` during a run. Dyno uses it to keep the companion connected. Tests and app code have separate contexts but share an origin. This isn't a security sandbox. An infinite loop can freeze the browser. Node can stop a managed browser, but can't recover a manual browser's event loop.
+ * Leave `window.name` alone. Dyno uses it to stay connected. The test and app share an origin. An infinite loop can freeze both. Node can stop a managed browser. You’ll have to close a manual one yourself.
  *
  * ## Run limits
  *
- * The gateway rejects unknown Host headers and foreign WebSocket origins. Event and command requests have a 1 MB limit. Large observer views stream in bounded records. A slow reader may disconnect without losing accepted results or saved output.
+ * The gateway rejects unknown hosts and foreign WebSocket origins. Commands and events have a 1 MB limit. A slow reader can disconnect without losing saved results.
  *
- * Up to 20 browser runs can be active. Dyno drops finished runs as new ones join. If all 20 are still active, finish or close one before joining again.
+ * Up to 20 runs can stay active. Close one before starting a 21st.
  */
 
 export { Interactor, defineInteractor } from './interactor.js';

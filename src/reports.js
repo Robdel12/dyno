@@ -1,32 +1,37 @@
 /**
  * @guide reports Saved reports
- * When a test fails on someone else’s machine, ask for the whole report folder. You can open `index.html` in your browser with Dyno stopped. Find the failed test to see the line that failed, what the app logged and how long each step took.
+ * Ask for the whole report folder when a test fails on someone else’s machine. Open `index.html` to see the failure, source, logs and timings. No server needed.
  *
- * Reports live in `.dyno/reports/<run-id>/`. Change that with `reportDir` or `--report-dir path`. Copy the whole folder to share a report. Old reports stay until you remove them.
+ * Reports stay in `.dyno/reports/<run-id>/` until you delete them. Set `reportDir` or pass `--report-dir` to move them.
  *
  * ## Include screenshots
  *
- * Saved reports leave out PNGs by default. Set `reportImages: true` in `dyno.config.js` or pass `--report-images` to copy captures into the report's `images/` folder. Use `--no-report-images` to turn off copying for a run, even when the config enables it.
+ * Pass `--report-images` or set `reportImages: true` to copy PNGs into `images/`. Skip them with `--no-report-images`.
  *
- * This setting only controls the saved report copy. `app.screenshot()` still saves a PNG to `artifactsDir` (default `.dyno/artifacts`), and the live reporter and visual integrations can use it during the run. Ordinary runs leave reported source captures in `artifactsDir` after shutdown. Repeated runs remove source captures after each round is saved. For a CI upload that follows `reportImages`, upload `reportDir`.
+ * The live reporter uses originals in `artifactsDir` (usually `.dyno/artifacts`). Repeated runs remove those after each round. Upload `reportDir` in CI.
  *
  * ## Use reports in CI
  *
- * Each standalone run folder includes `run.json`, `junit.xml`, `schedule.json`, and `session.json`. JSON output emits a `report-saved` event. `run.json` uses `schemaVersion: 1`, stable test descriptors, outcomes, and summary counts. A screenshot copied into the report has status `captured` and relative `path` and `url` fields. When copying is disabled, the attachment has status `omitted`, a reason, and capture metadata.
+ * When you see `report-saved` in JSON output, the folder is ready.
  *
- * Runs are `completed` or `interrupted`. Tests without accepted results are `not-run`. Failures retain their phase and source context. JUnit adds an error case for interruption, so an unfinished run can't look green.
+ * - `run.json` has test results and totals (`schemaVersion: 1`).
+ * - `junit.xml` includes an error if the run stopped early.
+ * - `schedule.json` lets you [replay the worker queues](guide.md#replay-worker-queues).
+ * - `session.json` shows [where the time went](guide.md#read-the-numbers).
  *
- * Dyno saves results before reporting completion, including accepted outcomes on signals, browser loss, and app failure. A force kill or machine failure can't flush results. Storage errors fail the CLI, and partially written run folders aren't published as reports. With copying enabled, a source image removed before saving appears as **Screenshot unavailable**.
+ * Tests without results show up as `not-run`. Look for `captured` on screenshots with a relative `path` and `url`. If you skipped copying images, you’ll see `omitted` and a reason. If a file went missing, you’ll see **Screenshot unavailable**.
  *
- * Reports contain test output and source excerpts. Dyno doesn't save config, fixtures, connection keys, or launch tokens in them.
+ * A crash can cost you results. A write error fails the command. Dyno won’t publish a half-written report.
+ *
+ * Check logs and source excerpts for secrets before sharing.
  *
  * ## Repeated-run reports
  *
- * `--repeat` writes `.dyno/reports/repeat-<session-id>/`. Open its `index.html` for aggregate counts and the first failure. `batch.json` records the root seed, test-bundle fingerprint, browser identity, original selection, and observed outcomes. Skipped and unfinished tests stay separate from passes. The batch's `junit.xml` gives each test execution its round number, so a later pass cannot replace an earlier failure.
+ * Open `.dyno/reports/repeat-<session-id>/index.html` for totals and the first failure. `batch.json` records the seed, bundle fingerprint, browser, selection and results.
  *
- * `rounds.jsonl` records completed and interrupted rounds, per-test outcomes, and paths to their worker schedules under `schedules/`. Full portable reports are retained under `runs/` for failed or interrupted rounds and the final round. Those reports include PNGs when `reportImages` is enabled. Successful intermediate rounds keep compact evidence. Session timing lives once in the batch folder.
+ * `rounds.jsonl` lists each round’s results and points to its file in `schedules/`. Look in `runs/` for full reports on failures, interruptions and the last round.
  *
- * Round evidence and retained reports share a 256 MiB budget. Reaching it stops repetition, marks unavailable evidence explicitly, and preserves accepted counts in `batch.json`. The aggregate summary, final compact outcome record, and session timing are saved outside that budget so a limit cannot hide a failure or stop reason. Batch metadata updates after each saved round. HTML and JUnit are finalized on shutdown. Storage failures also fail the command. Copy the whole batch folder to keep its relative report and image links. Printed commands refer to the original local paths.
+ * Dyno stops repeating at 256 MiB of round data and reports. You still get totals, session timings and the reason it stopped. Copy the whole folder to keep links working. Rerun commands use the original paths.
  */
 
 import { mkdir, mkdtemp, readFile, writeFile, copyFile, rename, rm, stat } from 'node:fs/promises';

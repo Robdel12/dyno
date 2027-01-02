@@ -10,7 +10,7 @@
 
 /**
  * @guide configuration Configure your project
- * Start with your app's command and URL. Paths are relative to `dyno.config.js`.
+ * Set the command and URL you use locally. Paths start at `dyno.config.js`.
  *
  * ```js
  * import { defineConfig } from '@dyno-test/dyno/config';
@@ -24,7 +24,7 @@
  * });
  * ```
  *
- * By default a test has 10 seconds, including startup and hooks. Interactor waits up to 2 seconds for each assertion. If a test runs out of time, [check the timings](guide.md#understand-where-time-goes) before changing `timeout` or `expectTimeout`. A longer wait won’t help if the account is signed out.
+ * Tests get 10 seconds, including hooks and startup. Assertions get up to 2 seconds. [Check the timings](guide.md#understand-where-time-goes) before bumping `timeout` or `expectTimeout`.
  *
  * <details>
  * <summary>All options and defaults</summary>
@@ -63,7 +63,7 @@
  *
  * ## Set up real app data
  *
- * If you need a database or a signed-in account, add `setup: './tests/setup.js'` to your config. Dyno loads that file in Node before the run. Here’s how you’d wire up your project’s own `startTestProject` helper in `tests/setup.js`.
+ * Add `setup: './tests/setup.js'` to your config. Dyno runs that file in Node before the tests.
  *
  * ```js
  * import { startTestProject } from './support/project.js';
@@ -73,17 +73,17 @@
  * }
  * ```
  *
- * `startTestProject` is your helper. Return `webServer` overrides, app `env`, JSON-safe `fixtures` for tests, and a `teardown` function. Keep credentials out of browser fixtures. Register cleanup with `onCleanup` as you acquire each resource. These callbacks run even if setup throws. Setup messages go to stderr.
+ * You write `startTestProject`. It can return `webServer` overrides, `env`, `fixtures` and `teardown`. Only put JSON you’d share with the browser in `fixtures`.
  *
- * Say you’re testing a refund. Create a paid order with your app’s factory and pass its ID to the test in `fixtures`. Open that order in the browser and issue the refund through the app. If the next test needs a paid order too, give it a new one.
+ * For a refund test, create a paid order and pass its ID to the browser. Give the next test its own order.
  *
- * For data that changes per test, use `beforeExecution` or call [named app fixtures](guide.md#named-app-fixtures) from the browser. For concurrent runs, [give each worker its own resources](guide.md#concurrent-runs).
+ * Use `beforeExecution` for data you need before each test’s hooks. That time counts toward the test timeout. Use [named fixtures](guide.md#named-app-fixtures) to create data mid-test.
  *
  * ## Clean up after interrupted runs
  *
- * Dyno runs cleanup when you quit normally, close the terminal or press Ctrl-C. If the machine loses power or you force the process to quit, your test database or containers might still be around tomorrow.
+ * Register cleanup with `onCleanup` as you go. Dyno runs it even if setup fails or you press Ctrl-C. A crash can still leave a database or container behind.
  *
- * Give resources a name that includes `session.id`. On the next run, Dyno passes any unfinished sessions to your setup module’s optional `reclaim` function. Here both helpers belong to your app. Make `stopTestProject` safe to call even if setup only made it halfway through.
+ * Include `session.id` in resource names so your `reclaim` function can find them. Make your cleanup safe to run twice.
  *
  * ```js
  * import { startTestProject, stopTestProject } from './support/project.js';
@@ -98,17 +98,17 @@
  * }
  * ```
  *
- * Reclaim runs before setup, once per interrupted session. If it fails, Dyno reports why and tries again on the next run. Without a `reclaim` export, Dyno tells you a session ended early so you can clean up by hand.
+ * Dyno calls `reclaim` before setup for each interrupted session. If it fails, Dyno tries again next time. Without it, you’ll get a reminder to clean up.
  *
  * ## Finish work before reusing resources
  *
- * If an import is still writing rows when the next test resets the database, you’ve got a race. Return a `drain` function from setup. Have it stop new work, release any requests you’ve held open and wait for jobs to finish.
+ * If an import is still writing rows when the next test clears the database, you’ve got a race. Return `drain` from setup to stop new work and wait for jobs to finish.
  *
- * Between tests Dyno retires the old document, then calls `drain({ runId, executionId, workerId, test, signal })`. It runs once per non-skipped execution, including the last one before results are saved. The final app can stay open for inspection, so drain must still stop it from starting new backend work. Its duration appears in session timings.
+ * Dyno calls `drain({ runId, executionId, workerId, test, signal })` after each test that ran. The last page can stay open for inspection. Stop its backend work too.
  *
- * Keep draining within `cleanupTimeout` and honor its cancellation signal. A failure ends the session and saves accepted results. Remaining tests stay unassigned. Dyno waits for your callback before releasing resources, so ignoring cancellation can delay shutdown. Teardown must still work after a drain failure.
+ * Respect `signal` and `cleanupTimeout`. Dyno waits for cleanup. If it fails, the run stops and Dyno saves the results it has. Teardown still runs.
  *
- * Use shared setup for session resources, worker setup for private resources, and `beforeExecution` to prepare each scenario before browser hooks. Preparation uses part of the test timeout. Browser work gets the remaining time. Timings show preparation and cleanup separately. For a multi-process app, use one project command to start the stack and handle shutdown.
+ * Running in parallel? [Give each worker its own resources](guide.md#concurrent-runs).
  */
 
 import { access } from 'node:fs/promises';

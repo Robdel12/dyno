@@ -1,9 +1,8 @@
 import { resolve } from 'node:path';
 
 /**
- * Coverage build inputs, original-source filters, report formats, and optional minimum percentages. Set enabled or pass --coverage to collect application coverage. A baseline includes unvisited files from the same instrumented app build.
- *
  * @api CoverageConfig
+ * Choose files, reporters and thresholds. Enable with `--coverage` or `enabled`. Use a baseline from the same build to count unvisited files.
  */
 export function normalizeCoverage(input, root, enabled) {
   if (input === undefined || typeof input === 'boolean') input = { enabled: input ?? false };

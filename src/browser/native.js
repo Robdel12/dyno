@@ -1,8 +1,8 @@
 /**
  * @guide native Native browser actions
- * Who handles the key you’re pressing? If it’s your app’s search shortcut, use `I.press`. If you’re checking where Tab moves focus, the browser has to do that work. Use `I.nativePress` in a managed browser.
+ * Testing a search shortcut? Use `I.press`. Testing where Tab moves focus? Let the browser handle it with `I.nativePress`.
  *
- * Keep ordinary clicks, typing, scrolling and assertions in Interactor. For a scrollable component, call `scrollBy` or `scrollTo` in a custom action. Use `nativeHover` for a menu that opens with CSS `:hover`.
+ * Use `nativeHover` for CSS hover. For scrolling, call `scrollBy` or `scrollTo` in a custom interactor.
  *
  * ```js
  * await I.find('Name').then.focus();
@@ -13,9 +13,9 @@
  * await I.nativeMove({ x: 0, y: 0 });
  * ```
  *
- * These work with scopes and custom interactors. `nativePress` uses the focused element. It doesn't focus a selector for you. Hover scrolls to a visible point that receives pointer input. Stale or covered targets fail. After an action navigates, assert on the destination with Interactor.
+ * `nativePress` uses the focused element. Hover scrolls the target into view and fails if it’s stale or covered. Both work inside scopes and custom interactors.
  *
- * Use `app.native.drag(from, to)` when a control captures the pointer with `setPointerCapture()`. Both points must be inside the app viewport. Measure a visible target in CSS pixels before dragging it.
+ * If your control captures the pointer, drag between two points inside the viewport. Measure them in CSS pixels.
  *
  * ```js
  * let handle = await I.find('$(button[aria-label="Resize sidebar"])');
@@ -24,7 +24,7 @@
  * await app.native.drag(from, { x: from.x + 120, y: from.y });
  * ```
  *
- * Use `setColorScheme('dark' | 'light' | 'no-preference')` for system appearance. `blockExternalRequests()` blocks app-page HTTP requests outside the gateway origin and records up to 1,000 recent URLs. `blockedRequests()` returns them. It doesn't block WebSockets, service-worker traffic, or companion requests. Both settings reset between tests.
+ * `app.native.setColorScheme()` accepts `dark`, `light` or `no-preference`. `blockExternalRequests()` blocks external HTTP requests from the app page. `blockedRequests()` lists the last 1,000 URLs. WebSockets, service workers and the test window are unaffected.
  *
  * ## Handle a dialog
  *
@@ -37,25 +37,24 @@
  * });
  * ```
  *
- * The optional message must match exactly. You can also dismiss a dialog or supply prompt `text`. Await the scope, including when the callback navigates. It returns the callback's result.
+ * If you pass a message, it has to match exactly. You can dismiss the dialog or supply prompt `text`. Await `withDialog` to get the callback’s result.
  *
  * ## Choose supported features
  *
- * `app.native.capabilities` tells you what this browser supports. Required calls fail when unavailable. Manual runs have no native capabilities. Managed support varies by engine. See the [browser support table](browsers.md#native-capabilities).
+ * Check `app.native.capabilities` or the [browser table](browsers.md#native-capabilities). Unsupported actions fail. Manual runs have no native actions.
  *
- * Use `grantPermissions([...])`, `enableVirtualAuthenticator()`, `disableVirtualAuthenticator()`, `setOffline(boolean)`, or `setReducedMotion('reduce' | 'no-preference')` before or after navigation. State resets before the next test, including after failure. Failed cleanup ends the managed session, and each operation appears in timings.
+ * Set permissions, motion preferences, offline mode or a virtual authenticator before or after navigation. Dyno times each call and resets state between tests. If cleanup fails, the session ends.
  *
- * Virtual authenticators and app offline require Chromium. Your app still performs real passkey registration and validation. Offline keeps companion HTTP connected, but Chromium can change its `navigator.onLine` too. This isn't fully isolated offline state.
+ * Offline mode and virtual authenticators need Chromium. Your app handles real passkeys. The test window stays connected even if Chromium changes its `navigator.onLine`.
  *
  * ## Read browser console messages
  *
- * `app.native.consoleMessages()` returns up to 100 recent entries with increasing `id`, `type`, and `text` (up to 4,000 characters). Save the highest ID before a workflow to find newer messages. Browser-generated warnings are included. These entries aren't automatically copied to reports.
+ * `app.native.consoleMessages()` returns the last 100 messages, including browser warnings. Each has an increasing `id`, a `type` and up to 4,000 characters of `text`. Keep the highest ID to spot new messages. Reports don’t automatically include them.
  */
 
 /**
- * Managed operations for browser defaults that DOM events cannot reproduce. Use Interactor for ordinary clicks, fields and assertions. Permissions, authenticator, offline and motion settings reset between tests.
- *
  * @api NativeBrowser
+ * Use `app.native` for browser behavior like Tab order. Stick with `I` for ordinary clicks and typing. Dyno resets native settings between tests.
  */
 
 /**
@@ -130,9 +129,8 @@
  */
 
 /**
- * Check support before a browser-specific workflow. Virtual authenticators and app offline require Chromium. Clipboard permission support varies by engine. Manual URL runs have no native capabilities.
- *
  * @api NativeCapabilities
+ * Check what this browser supports. Offline mode and virtual authenticators need Chromium. Clipboard access varies. Manual runs have no native actions.
  */
 
 /**
