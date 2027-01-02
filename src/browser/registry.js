@@ -21,9 +21,8 @@
  */
 
 /**
- * Group tests and hooks under a name. Suites can nest. Definitions must be synchronous. Put asynchronous work in hooks or tests. `.only` focuses a suite and `.skip` reports its descendants as skipped.
- *
  * @api describe
+ * Group tests and hooks in a named suite. You can nest suites. Keep async work in hooks and tests. Use `.only` to focus or `.skip` to skip the suite.
  */
 
 /**
@@ -64,10 +63,9 @@
 
 /**
  * @guide participants Test two people together
+ * Can a support agent see a new message without refreshing? Sign in as the agent, open the inbox, then use `session()` to send a message as a visitor. Both people need access to the same conversation.
  *
- * If a visitor sends a message, can the support agent see it without refreshing? Leave the inbox open in the first window. Use `session()` to open a visitor with separate cookies and storage. This example assumes your setup signs in the agent and connects both people to the same conversation.
- *
- * Define the visitor’s actions with `workflow()` at the top of the file. The visitor runs the whole function in their browser. Only the workflow name, input and result travel between windows.
+ * Define the visitor’s `workflow()` at the top of the file. It runs in the visitor’s browser.
  *
  * ```js
  * import { describe, test, workflow } from '@dyno-test/dyno';
@@ -90,22 +88,26 @@
  *
  * ## What the windows share
  *
- * Pass plain JSON to `run()` and return plain JSON or nothing. Await each workflow before starting another in the same window. A workflow loads its own copy of the test module, so it can't close over the test’s variables. Each participant gets the same project fixtures and backend. Hooks run once in the primary window. All participants share the test deadline.
+ * Each session gets its own cookies and storage. Everyone shares the backend, fixtures and test timeout. Hooks run once in the main window.
+ *
+ * Pass plain JSON to `run()`. Return JSON or nothing. A workflow can’t read the test’s local variables. Await it before starting another in that window.
  *
  * ## Open another tab
  *
- * Use `await visitor.tab('Another tab')` for the same visitor or `await session('Second inbox', { share: true })` for the same agent. Tabs share cookies and local storage. Each has its own session storage and can resize independently. Grant clipboard permissions from the session’s first window. Use `await visitor.close()` to test someone leaving early.
+ * Use `await visitor.tab('Another tab')` for the visitor or `await session('Second inbox', { share: true })` for the agent. Tabs share cookies and local storage. Each has its own session storage and size.
+ *
+ * Grant clipboard permissions in the first window. Call `await visitor.close()` to test what happens when the visitor leaves.
  *
  * ## Debug a conversation
  *
- * Call `app.pause()` from the primary test in `--ui` mode. A failure names the participant so you can tell which side to investigate.
+ * Failures name the participant. In `--ui` mode, call `app.pause()` from the main test to take a look.
  *
- * Participants require a managed browser. A test can have up to eight additional windows open, each with a unique name. Manual runs that call `session()` fail with an explanation.
+ * You’ll need a managed browser. You can open eight extra windows at once. Give each one a different name.
  */
 
 /**
  * @guide suites Suites and selection
- * Group related workflows with `describe`. If every test starts on the login page, open it in `beforeEach`. Leave the steps that explain the behavior in the test.
+ * Group related tests with `describe`. If they all start on the login page, open it in `beforeEach`.
  *
  * ```js
  * import { describe, test, beforeEach } from '@dyno-test/dyno';
@@ -122,13 +124,13 @@
  * });
  * ```
  *
- * Every test and hook belongs inside a `describe`. You can nest suites or have several at the top level. Suite definitions are synchronous. Put async work in hooks or tests.
+ * Put tests and hooks inside `describe`. You can nest suites. Keep async work in hooks and tests.
  *
  * ## Set up and clean up
  *
- * `beforeEach` runs from the outer suite inward. `afterEach` runs from the inner suite outward, including after failure for suites the test entered. Cleanup gets fresh APIs and its own budget, so one failed assertion doesn't use up the cleanup time.
+ * `beforeEach` runs from the outside in. `afterEach` works back out, even if a test fails. Cleanup gets fresh APIs and its own timeout.
  *
- * Each test starts with fresh app and test documents. Cookies, browser storage, service workers and backend records persist. Reset those through your app's fixtures and hooks. Use Node teardown for resources that outlive a test. [Configuration](guide.md#configure-your-project) covers that setup.
+ * A fresh page can still have yesterday’s cookies. Reset storage, service workers and app data in your [setup](guide.md#configure-your-project) or hooks.
  *
  * ## Run just what you're editing
  *
@@ -139,11 +141,11 @@
  * dyno --id '<ID from test discovery/results>'
  * ```
  *
- * File, suite and ID flags can repeat. Different kinds narrow the selection together. If a short test name is ambiguous, Dyno tells you how to pick one.
+ * Repeat a flag to include more files, suites or IDs. Combine flags to narrow the list. Dyno tells you when a name matches more than one test.
  *
- * Use `test.only` or `describe.only` for local focus. CI rejects them by default. `test.skip('later')` and `describe.skip` report skipped tests without running their hooks or bodies.
+ * Use `test.only` or `describe.only` locally. CI rejects both by default. `test.skip('later')` and `describe.skip` skip the hooks and tests.
  *
- * Names must be unique within a suite. Stable IDs use the file, suite path and test name, so adding or reordering other tests doesn't change them. The reporter uses those IDs for reruns.
+ * Give each test a unique name in its suite. The file, suite path and name make up its ID.
  */
 
 import { createSuite, addSuite, addTest, addHook, compileSuite } from '../suite.js';

@@ -1,6 +1,6 @@
 /**
  * @guide custom-interactors Custom interactors
- * If five tests fill in the same login form, you’re going to have five tests to edit when it changes. Put the steps in one action and give it a name you’d use in conversation, like `signIn`.
+ * Five tests use the same login form? Give them one `signIn` action to call. When the form changes, you’ve got one place to fix it.
  *
  * ```js
  * // tests/interactors/login.js
@@ -24,7 +24,7 @@
  * });
  * ```
  *
- * In a test that receives `I` and `step`, try signing in with the wrong password.
+ * Now try a bad password.
  *
  * ```js
  * import { LoginForm } from './interactors/login.js';
@@ -34,28 +34,27 @@
  * await login.assert.hasError('Check your password');
  * ```
  *
- * Share the definition. Bind it to each test’s own `I`. Each binding gets the test's scope, assertion settings and cancellation signal. It follows the app after navigation without caching elements or changing other interactors.
+ * Share `LoginForm` and bind it to each test’s `I`. It follows navigation and uses that test’s scope, timeout and cancellation signal.
  *
  * ## Compose smaller components
  *
- * Suppose each post on a page has its own reply box. Bind your `Composer` to the `Post` you’re replying to. Your app supplies both interactors and `postSelector`.
+ * Say every post has a reply box. Bind your `Composer` to the post you’re replying to.
  *
  * ```js
  * let reply = Composer(Post(I, postSelector(words)), '$([aria-label="Reply"])');
  * await reply.write('I remember this storm.');
  * ```
  *
- * Use async actions and await each operation. Interactor's generator actions and `.then` chains work too, and `scope()` keeps your custom methods.
+ * Await each action. Generator actions and `.then` chains work too. `scope()` keeps your custom methods.
  *
- * Assertions receive `$` for the current subject and `root()` for the component root. Return a boolean, including `false` when content is missing. Interactor treats `undefined` as success for callbacks that throw on failure. Custom assertions support `.not` and failure-message objects.
+ * `$` is the current element. `root()` returns the component. Return `false` if something’s missing. Interactor treats `undefined` as success so assertions can throw on failure. You can also use `.not` and failure-message objects.
  *
- * Keep navigation, fixture requests, screenshots and named steps in the surrounding workflow. TypeScript infers custom method arguments. Use `InteractorContext` when annotating assertion callbacks.
+ * Keep navigation, fixtures, screenshots and steps in the test. TypeScript infers arguments. Use `InteractorContext` for assertion callbacks.
  */
 
 /**
- * An Interactor.js instance rooted in the app’s current document. Dyno adds app-aware events, independent scopes, file inputs and explicit native actions. Use the test’s `I` as your root. Actions are awaitable and support `.then` chaining. Interactor.js handles selectors, waiting for the UI, and assertions.
- *
  * @api Interactor
+ * Use `I` to find elements, interact with them and check the result. It follows the current page. Await actions or chain them with `.then`.
  */
 
 /**
@@ -77,9 +76,8 @@
  */
 
 /**
- * Send a real key to the focused app element when browser defaults matter, such as Tab navigation. Requires managed keyboard support. Use upstream `press` for app-defined keyboard handlers. It runs directly in the browser.
- *
  * @api Interactor.nativePress
+ * Send a real key to the focused element in a managed browser. Use it for Tab order. For your app’s keyboard shortcuts, use `press`.
  */
 
 /**
@@ -95,11 +93,8 @@
  */
 
 /**
- * Define reusable component actions and assertions. Keep definitions in your app’s test support or beside the component, then bind them to the test’s `I`. Share definitions, never bound instances.
- *
- * Actions can compose other interactors with explicit awaits. Each binding keeps its own scope, assertion settings and cancellation signal. The custom-interactor guide has a complete example.
- *
  * @api defineInteractor
+ * Share actions and assertions for a component. Bind the definition to each test’s `I` so it gets the right scope, timeout and cancellation signal.
  */
 
 /**
@@ -122,7 +117,7 @@
 
 /**
  * @guide interactors Interact with the app
- * Use `app` to open a page and `I` to work with what’s on it. `I` is [Interactor.js](https://github.com/wwilsman/interactor.js). It runs in the browser and follows your app as you navigate.
+ * Use `app` to open a page and `I` to interact with it. `I` is [Interactor.js](https://github.com/wwilsman/interactor.js) running in your browser.
  *
  * ```js
  * await app.goto('/contacts/new');
@@ -131,11 +126,11 @@
  * await I.find('$([role=status])').text('Contact saved');
  * ```
  *
- * `app.goto` waits for the document. The last assertion waits for the result you care about. You don't need a sleep between those steps.
+ * `app.goto` waits for the document. The last line waits for the confirmation.
  *
- * ## Find what someone would use
+ * ## Find a field or button
  *
- * Start with the text on a button or the label on a field. Strings match the whole text, including placeholders. A regular expression can match part of it. When you need a specific element, put a CSS selector inside `$(...)`.
+ * Try the label, placeholder or button text first. Strings match the whole thing. Use a regex for part of it or `$(...)` for CSS.
  *
  * ```js
  * await I.find('Email').then.fill('rob@example.com');
@@ -143,9 +138,9 @@
  * await I.find('$(input[name=email])').value('rob@example.com');
  * ```
  *
- * `rendered()` checks displayed content, including below the fold. `visible()` also requires it to be in the viewport. Assertions retry until they match, then continue immediately. `expectTimeout` sets the assertion deadline.
+ * `rendered()` includes content below the fold. `visible()` also checks the viewport and whether anything covers the element. Assertions retry until they pass or hit `expectTimeout`.
  *
- * If saving takes you to the dashboard, wait for the URL to change with an assertion callback.
+ * If saving redirects to the dashboard, wait for the URL.
  *
  * ```js
  * await I.assert(
@@ -156,16 +151,16 @@
  *
  * ## Work within a component
  *
- * If two forms have an Email field, start with the form you mean. `scope()` finds it again after navigation, so you can reuse the scope in the same test.
+ * Two forms with an Email field? Pick the form first. `scope()` finds it again after navigation.
  *
  * ```js
  * let contact = I.scope('$(form[aria-label="Contact"])');
  * await contact.find('Email').then.fill('rob@example.com');
  * ```
  *
- * A missing root fails. Create scopes before chaining. Use `I.scope(selector)` rather than `I.find(selector).then.scope()`.
+ * Start with `I.scope()` before chaining actions. A missing form fails the test.
  *
- * `fill()` replaces an editable input or textarea value and sends input/change events. Use `upload()` for a file input.
+ * `fill()` replaces the value and fires input and change events. For files, use `upload()`.
  *
  * ```js
  * await contact.find('Attachment').then.upload({
@@ -175,11 +170,11 @@
  * });
  * ```
  *
- * Pass no files to clear the input. Use [custom interactors](guide.md#custom-interactors) when these actions form a workflow you'll share.
+ * Call `upload()` with no files to clear it.
  *
- * ## Check the right thing
+ * ## Check part of a message
  *
- * `contains(selector)` looks for a matching descendant. If you only know part of a message, use a regular expression or check the text inside a specific region.
+ * `contains(selector)` looks for an element. For part of a message, try a regex or read the text directly.
  *
  * ```js
  * await I.scope('$([role=status])').assert(
@@ -187,7 +182,7 @@
  * );
  * ```
  *
- * Ordinary actions use DOM methods and synthetic events. For browser defaults such as Tab order or CSS hover, use [native browser behavior](guide.md#native-browser-actions).
+ * For Tab order or CSS hover, use [native actions](guide.md#native-browser-actions). Group steps you repeat in a [custom interactor](guide.md#custom-interactors).
  */
 
 import { visiblePoint } from './hit-test.js';

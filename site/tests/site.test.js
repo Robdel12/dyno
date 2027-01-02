@@ -40,7 +40,9 @@ test('builds exact-tag docs, preserves them through source edits, and reads both
   let archives = join(directory, 'archives');
   await run(process.execPath, ['site/scripts/archive.js', 'pack', 'site/dist', join(archives, `dyno-docs-${tag}.tar.gz`)]);
   let source = join(checkout, 'src/browser/index.js');
-  await writeFile(source, (await readFile(source, 'utf8')).replace('The app keeps its full viewport while you inspect it.', 'Next-only documentation marker. The app keeps its full viewport while you inspect it.'));
+  let contents = await readFile(source, 'utf8');
+  let end = contents.indexOf('\n */', contents.indexOf('@guide overview '));
+  await writeFile(source, contents.slice(0, end) + '\n *\n * Next-only documentation marker.' + contents.slice(end));
   await assert.rejects(run(process.execPath, ['site/scripts/build.js'], { env: environment }), /Release docs require a clean checkout/);
   await run(process.execPath, ['site/scripts/build.js'], { env: { ...process.env, DYNO_DOCS_VERSION: 'next' } });
   let published = join(directory, 'published');
@@ -74,7 +76,7 @@ test('builds exact-tag docs, preserves them through source edits, and reads both
   }
   assert.match(await readFile(join(published, 'next/cli/index.html'), 'utf8'), /--workers/);
   assert.match(await readFile(join(published, 'next/example/index.html'), 'utf8'), /saves a contact name/);
-  assert.match(await readFile(join(published, 'next/api/dyno/interfaces/application/index.html'), 'utf8'), /Navigate to a same-origin app path/);
+  assert.match(await readFile(join(published, 'next/api/dyno/interfaces/application/index.html'), 'utf8'), /Open a page on your app/);
   let declaration = await readFile(join(published, 'next/api/dyno/interfaces/testfunction/index.html'), 'utf8');
   assert.equal(declaration.split('Declare, focus or skip a test.').length, 2);
 

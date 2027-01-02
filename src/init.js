@@ -1,29 +1,27 @@
 /**
  * @guide getting-started Write your first test
- * Pick one thing that already works in your app. We’ll save a contact and check the confirmation. You can follow along with any form that has a label, a button and a visible result.
+ * Pick a form in your app. We’ll fill it out, save it and check what shows up.
  *
  * ## Install Dyno
  *
- * You’ll need Node 24 or newer and a project that can load ES modules. If your package explicitly sets `"type": "commonjs"`, put the tests and config in a separate ES module package.
- *
- * Install Dyno as a dev dependency. The next version uses GitHub. Tagged releases use the matching npm package.
+ * You’ll need Node 24 or newer. If your app sets `"type": "commonjs"`, put the tests and config in a separate ES module package.
  *
  * ```sh
  * npm install --save-dev github:Robdel12/dyno
  * ```
  *
- * Once you’ve installed Dyno, create the starter files and download Chromium.
+ * Now create the starter files and install Chromium.
  *
  * ```sh
  * npx dyno init
  * npx dyno install
  * ```
  *
- * `init` creates `dyno.config.js` and `tests/browser/home.test.js`. If either file exists, it stops before writing anything. Commit your lockfile so everyone gets the same version.
+ * `init` creates `dyno.config.js` and `tests/browser/home.test.js`. It stops if either file exists. Commit your lockfile.
  *
  * ## Point it at your app
  *
- * In `dyno.config.js`, use the command you normally run and the URL it prints. For example, if your dev server listens on port 5173, change the port below.
+ * In `dyno.config.js`, use your usual dev command and the URL it prints.
  *
  * ```js
  * export default {
@@ -36,11 +34,11 @@
  * };
  * ```
  *
- * Dyno starts the server for you. If you already have it running locally, `reuseExistingServer` lets Dyno use it and leave it running afterward.
+ * Already running the app locally? `reuseExistingServer` lets Dyno use it and leave it running.
  *
  * ## Test the result
  *
- * The starter looks for “Welcome” on your home page. Change that text to something your app shows, or replace `tests/browser/home.test.js` with a workflow like this one. Update the route, field label and confirmation to match your app.
+ * The starter looks for “Welcome”. Replace `tests/browser/home.test.js` with your own test. Here’s one for a contact form.
  *
  * ```js
  * import { describe, test } from '@dyno-test/dyno';
@@ -55,7 +53,7 @@
  * });
  * ```
  *
- * `app.goto` opens the page. `I` is your Interactor. It finds the field by its label and waits for the confirmation after you click Save. Await every action and assertion so the test can’t finish before the work does.
+ * `I` is [Interactor.js](guide.md#interact-with-the-app). It finds the field by its label and waits for “Contact saved” to appear. Await each action and assertion.
  *
  * ## Run it
  *
@@ -64,9 +62,9 @@
  * npx dyno --ui
  * ```
  *
- * `doctor` checks your config, bundle and browser setup. With `--ui` you can watch the test run. Change the expected confirmation to something you know is wrong, rerun and read the failure. Put it back and check that the test passes.
+ * `doctor` checks your setup. `--ui` lets you watch the test. Try changing “Contact saved” to something wrong. Read the failure, then change it back.
  *
- * Use `npx dyno` for a headless run. Next, [choose what to assert](guide.md#how-to-write-a-good-test) or [learn how to find controls](guide.md#interact-with-the-app).
+ * Run `npx dyno` for a headless run. Next up, [what should you assert?](guide.md#how-to-write-a-good-test)
  */
 
 import { access, mkdir, unlink, writeFile, readFile } from 'node:fs/promises';

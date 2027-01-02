@@ -12,9 +12,9 @@
 
 /**
  * @guide timings Understand where time goes
- * If a run took 30 seconds and your slowest test only took two, where did the rest go? Open **Slowest tests** in the reporter, pick a test and look at **Timings**. You’ll see how long it spent starting up, running hooks, navigating and taking screenshots.
+ * Open **Slowest tests** in the reporter. Pick a test, then open **Timings**. You’ll see how long Dyno spent loading the page, running hooks and taking screenshots.
  *
- * Use `step()` to group work you’d recognize from the app. Now you can see how long it took to save a contact, including the wait for confirmation.
+ * How long did it take to save a contact? Wrap the whole thing in `step()`, including the wait for confirmation.
  *
  * ```js
  * import { describe, test } from '@dyno-test/dyno';
@@ -31,55 +31,55 @@
  * });
  * ```
  *
- * Use steps in hooks too. Await them before finishing. They return the callback's value and preserve its error. Custom Interactor actions stay inside the enclosing test or hook unless you add a named step.
+ * You can use `step()` in hooks too. Await it to get the callback’s result or error.
  *
  * ## Read the numbers
  *
- * Durations include waiting, not just CPU work. Nested steps include their children and parallel operations overlap, so don't add all rows together. Debug pauses are included and marked. Requests end when headers arrive. Body reading belongs to the surrounding step.
+ * Times include waiting and pauses. Parent steps include their children, and parallel steps overlap. Don’t add up the rows. Request timing stops at the headers. Reading the body counts toward the surrounding step.
  *
- * Check `session.json` when browser tests are fast but the command is slow. It separates config, bundling, project setup, server readiness, browser startup/results, and cleanup. Cleanup includes report saving and stopping the app and browser.
+ * Tests look fast but the command takes forever? Open `session.json`. It breaks out bundling, setup, server and browser startup, reporting and cleanup.
  *
  * ```sh
  * jq '.performance.slowestTests' .dyno/reports/<run-id>/run.json
  * jq '.timings.entries | sort_by(-.duration)' .dyno/reports/<run-id>/session.json
  * ```
  *
- * ## Use timings in tools and agents
+ * ## Read timings in JSON
  *
- * JSON test events and saved results include `timings: { duration, entries, truncated }`. `performance.slowestTests` ranks up to five tests and their slowest work. Use these to compare runs or identify the next workflow to investigate.
+ * Start with `performance.slowestTests` for the five slowest tests and what took longest in each. JSON events and saved results include `timings` with `duration`, `entries` and `truncated`.
  *
  * <details>
  * <summary>Timing fields and clocks</summary>
  *
- * Each entry has `id`, `kind`, `name`, `start`, `duration`, and `status` (`passed`, `failed`, or `cancelled`). Operations and steps include `phase`. Test numbers are milliseconds from that runtime's monotonic clock. Hook rows retain function names and execution order.
+ * Each entry has `id`, `kind`, `name`, `start`, `duration` and `status`. Steps and operations also have `phase`. Times are in milliseconds on that test’s clock.
  *
- * Single-worker summaries include `outsideTestsDuration` when run duration is available. It covers time outside accepted test runtimes, including frame startup, reporting, and between-test inspection. With multiple workers, `coordination` shows elapsed time separately from the sum of browser work. Its clock starts at the first registered catalog and ends after terminal draining, before report persistence.
+ * For one worker, `outsideTestsDuration` covers time between and around tests. With several workers, `coordination` measures elapsed time from the first test list through cleanup, before saving reports.
  *
- * Worker timings show assigned execution, handoff after result acceptance, queue time for assigned requests, and remaining unassigned time. Handoff includes document retirement, project cleanup, and final completion waiting. `projectCleanupDuration` is already part of handoff. Don't add it again. Unassigned time includes waiting after the last assignment.
+ * Worker timings separate execution, handoff, queue time and idle time. Handoff already includes `projectCleanupDuration`.
  *
- * Session timing uses its own clock and includes startup, report writing, and shutdown. It stays `running` until resources close, then is finalized atomically with a `session-timing` event. Watch and manual runs share one session across browser runs. The final report write itself is outside measured wall time. `browserCleanup.graceful` and the `browser-stopped` event show whether process cleanup was forced.
+ * Watch and manual runs share a session clock. The `session-timing` event arrives after shutdown. Check `browserCleanup.graceful` to see if Dyno forced the browser to quit.
  *
  * </details>
  *
- * Each test keeps up to 500 entries. `truncated` tells you how many were left out. If the test couldn’t report timings, the field is absent. Request labels leave out queries, bodies and headers. Keep secrets out of step and screenshot names because they show up in reports.
+ * Dyno keeps 500 entries per test. `truncated` counts the rest. Missing timings mean the test couldn’t report them. Keep secrets out of step and screenshot names.
  *
  * ## Time the contact demo
  *
- * From a Dyno checkout with dependencies and Chromium installed, run the [contact demo](../examples/demo) 50 times in one session.
+ * From a Dyno checkout with dependencies and Chromium installed, stop the [demo server](../examples/demo) if it’s running.
  *
  * ```sh
  * time node bin/dyno.js --config examples/demo/dyno.config.js --repeat 50
  * ```
  *
- * Start with the demo server stopped. Dyno starts it once and reuses the browser across rounds. Each round runs two tests with fresh documents. Check that all 100 executions passed. Use the elapsed time from `time` for the whole command, including CLI startup.
+ * Dyno starts the app and browser once. Each of the 50 rounds runs both tests with fresh pages. Check that all 100 passed and use the elapsed time from `time`.
  *
- * We ran the command five times on macOS with an Apple M4 Max, Node 24.22.1 and one headless Chromium worker. The elapsed times were 6.16, 5.71, 5.83, 5.80 and 5.87 seconds. The median was 5.83 seconds.
+ * On an M4 Max with Node 24.22.1 and one headless Chromium worker, we got 6.16, 5.71, 5.83, 5.80 and 5.87 seconds. The median was **5.83 seconds**.
  *
- * For your app, run the same selection before and after a change. Keep the browser, workers, test data and screenshots the same. Compare the full command time as well as the individual steps.
+ * For a fair comparison, keep the app build, data, browser, workers and screenshots the same.
  *
  * ## Compare two runs
  *
- * In this example, one test imports 500 contacts. The import takes 1.24 seconds in the first run and 180 milliseconds in the second. That one change brings the suite from 2.39 seconds down to 1.33. In the interactive chart, select the long, flat stretch to see the slow test. Then choose **Compare runs**.
+ * Click the flat stretch. Importing 500 contacts took 1.24 seconds. Hit **Compare runs** to see the import drop to 180 ms. The dotted line is the first run.
  */
 
 let freeze = (value) => Object.freeze(value);

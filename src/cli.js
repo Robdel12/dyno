@@ -1,21 +1,17 @@
 /**
  * @guide cli Commands and flags
- * Run `dyno` for headless tests, `dyno --ui` to inspect the app, or `dyno --manual` to open the test URL yourself. Add `--watch` to rerun edits.
+ * Run `npx dyno` headless, add `--ui` to watch or use `--manual` to open the URL yourself.
  *
- * The help below comes from the CLI itself. Use `dyno <command> --help` in your terminal to see the same options.
+ * For help in your terminal, run `npx dyno <command> --help`.
  */
 
 /**
  * @guide agents Work with a coding agent
- * Give the agent the user’s problem, a way to run the app and an observable result. “The new email disappears when I reopen Settings” gives it a much better test to write than “add coverage for Profile”.
+ * Tell the agent what broke and how you’d check the fix. Give it your `dyno.config.js`, a nearby test and the setup that creates its data.
  *
- * ## Give the agent a starting point
+ * ## A prompt you can use
  *
- * Ask it to read the project’s `dyno.config.js`, the closest browser test and the setup that creates its data. Use the docs for the version in your lockfile. Every published page has a Markdown link. The [docs index for agents](https://robdel12.github.io/dyno/next/llms.txt) lists the guides and API pages for this version.
- *
- * Here’s a prompt you can adapt.
- *
- * > Reproduce the profile bug using an account with a different email. Change the email through the form, save, reopen Settings and check the value. Run the test before fixing the bug and show me where it fails. Reuse our setup and interactors. Keep the real save request and database write. After the fix, run the test and the rest of the profile suite.
+ * > My new email disappears when I reopen Settings. Write a test that changes it through the form, saves and reopens Settings. Use our factories and the real save request. Show me the failure before you fix it. Then run the profile suite.
  *
  * ## Read a failure
  *
@@ -24,20 +20,20 @@
  * npx dyno --file profile.test.js --llm
  * ```
  *
- * `--llm` prints Markdown with the failure, source excerpt, stack, recent console output and a rerun command. It leaves out passing tests and progress messages. Check the process exit code, then follow the path to `run.json` for the full results. Run `npx dyno --json` separately if a tool needs one event per line.
+ * `--llm` prints failures, nearby code, console output and a rerun command in Markdown. Check the exit code. Follow the path to `run.json` for everything else. For one JSON event per line, use `--json` instead.
  *
- * Check which part failed. If the app never started, fix the command or URL first. If an assertion failed, check the actual page, the starting data and the last action before changing the expectation. [Open the reporter](guide.md#open-the-reporter) to inspect the app.
+ * If an assertion fails, [look at the app](guide.md#open-the-reporter) and check the starting data before changing the expectation.
  *
- * ## Verify the fix
+ * ## Check the fix
  *
- * Run the smallest failing selection, then the whole suite. Keep the original assertion, browser coverage and cleanup. Report any skipped or unfinished tests and whether you could reproduce the bug. A longer timeout or a new screenshot baseline needs an explanation.
+ * Rerun the failing test, then the suite. Ask what failed before the fix, what passed afterward and what got skipped. Keep secrets and customer data out of reports.
  *
- * Keep secrets and real customer data out of console output, test names and screenshots. Read the report before sharing it.
+ * Use the docs for the version in your lockfile. The [Markdown index](https://robdel12.github.io/dyno/next/llms.txt) links to every guide and API page for this version.
  */
 
 /**
  * @guide running Run and inspect
- * Use `npx dyno` to run everything once. When you’re working through a failure, leave the browser open and rerun the test as you edit. These examples use `dyno` the way you’d write it in an npm script. From your terminal, prefix it with `npx`.
+ * Run `npx dyno` in your terminal. Inside an npm script, drop the `npx`.
  *
  * ```sh
  * dyno                    # run and exit
@@ -45,25 +41,25 @@
  * dyno --ui --watch        # rerun when tests or helpers change
  * ```
  *
- * Dyno starts the app and stops the processes it owns when you finish. `--ui` keeps the session open for reruns. Press Ctrl-C to stop it.
+ * Press Ctrl-C to quit. Dyno stops the processes it started.
  *
  * ## Open the reporter
  *
- * `dyno --ui` and `dyno --watch` open the reporter in your default browser when the first run starts. To pick what runs first, set `autoRun: false` or pass `--no-auto-run`. Once the tests load, pick a test, suite or file in the reporter or run them all.
+ * `--ui` and `--watch` open the reporter in your default browser. Add `--no-auto-run` to pick a test before anything runs. Set `autoRun: false` to make that the default.
  *
- * The reporter follows reruns, so keep that tab open to watch results, run a test, suite or file, and stop the run. Pass `--no-open` to skip it. The CLI and Dyno's control room window both show its URL.
+ * Prefer to open it yourself? Pass `--no-open` and use the URL in the terminal.
  *
- * You can also press **Ctrl+Shift+D** in the app. Dyno finishes the current test, then opens the reporter over it. The app keeps its full viewport underneath.
+ * Press **Ctrl+Shift+D** in the app to open the reporter after the current test. The app stays full size.
  *
- * Start with the file/suite overview, then open a test's **Output**, **Timings** or **Application** view. You can rerun a test, suite, file or failed selection. Search and filters stay in the URL.
+ * Pick a test to see its output, [timings](guide.md#understand-where-time-goes) or the app itself. Rerun a test, suite, file or just the failures. Filters stay in the URL.
  *
- * Turn on **Pause on failure** in Run options to inspect a failing app. Continue hides the reporter before the next test. Stop cancels the run and starts cleanup. Pausing leaves app timers and requests running.
+ * Turn on **Pause on failure** to look around. App timers and requests keep running. **Continue** resumes the tests. **Stop** ends the run and starts cleanup.
  *
- * A completed interactive run keeps each worker's last app available. Rerun an earlier test to inspect it again.
+ * Each worker keeps its last page open. Rerun an earlier test to see its page.
  *
  * ## Repeat while developing
  *
- * Does checkout fail only when you run the whole suite? Repeat it on its own first. Then repeat the suite in different orders to see whether another test leaves something behind.
+ * Does checkout only fail in the full suite? Run it on its own, then shuffle the suite.
  *
  * ```sh
  * dyno --test 'checkout' --repeat 100
@@ -72,18 +68,17 @@
  * dyno --repeat 100 --replay .dyno/reports/<run-id>/schedule.json
  * ```
  *
- * `--repeat 100` runs your selection 100 times in a managed headless browser. Leave off `--ui`, `--manual` and `--watch`. Setup runs once. Each round gets its own `runTimeout`, fresh test documents, hooks and fixture preparation. Storage, servers and databases can carry state between rounds. [Reset what your app needs](guide.md#finish-work-before-reusing-resources).
+ * `--repeat` needs a managed headless browser. Setup runs once. Each round gets its own `runTimeout` and fresh pages. [Reset shared data](guide.md#finish-work-before-reusing-resources) between tests.
  *
- * A failed assertion counts against the batch and the next round still runs. Dyno stops if a round exceeds `runTimeout` or if setup, cleanup, the browser or report saving fails. Ctrl-C saves the results Dyno already has. [Saved reports](guide.md#saved-reports) explains which rounds keep screenshots.
+ * A failed test counts against the batch but doesn’t stop it. A round timeout or a browser, setup, cleanup or report error does. Ctrl-C saves results so far.
  *
  * ### Reproduce a failure
  *
- * Start with the rerun commands in the summary. You can replay the first failing round or run the whole selection up to that round. Try the second command if the failure disappears when you run the test alone.
+ * Use the commands in the summary to replay the failed round or everything leading up to it. Try the latter if the failure disappears in isolation.
  *
- * - `--random` prints a seed. Pass it to `--seed` to repeat the sequence of test priorities. The first round uses your seed and later rounds derive theirs from it.
- * - `--replay` uses the same recorded worker queues every round. Without a seed or a schedule, Dyno uses declaration order for priority.
+ * `--random` prints a seed. Pass it to `--seed` to repeat the test priorities across rounds. `--replay` uses the same worker queues each round.
  *
- * Keep your app build and starting data the same. Dyno keeps the test bundle fixed, but a replay can’t reproduce the exact moment a response came back or a background job finished.
+ * Keep the app and data the same. A replay can’t reproduce exactly when a request finished.
  *
  * ## Bring your own browser
  *
@@ -91,21 +86,21 @@
  * dyno --manual --host 0.0.0.0
  * ```
  *
- * Open the printed URL and click **Start tests** if the popup was blocked. Keep both the app and companion windows open. Closing or reloading the companion interrupts the run. Start a new one afterward.
+ * Open the printed URL. If the popup was blocked, click **Start tests**. Keep both windows open. Reloading the test window interrupts the run.
  *
- * See [browser setup](browsers.md) for manual-mode limits. Use [editing and debugging](guide.md#editing-and-debugging) for watch mode and in-test pauses, or `dyno --help` for selection and other options.
+ * See [browser setup](browsers.md) for manual mode and [debugging](guide.md#editing-and-debugging) for watch mode.
  *
  * ## Use the output in CI
  *
- * `dyno --json` writes one JSON event per stdout line. Config, setup, teardown and app logs go to stderr. Check the exit code. `0` passes and `1` fails. `129` means SIGHUP (a closed terminal), `130` means SIGINT, and `143` means SIGTERM. Cleanup failure exits `1`, including after interruption.
+ * `dyno --json` writes one event per line to stdout. Logs go to stderr. Exit codes are `0` for success, `1` for failure, `129` for SIGHUP, `130` for SIGINT and `143` for SIGTERM. Cleanup errors always exit `1`.
  *
- * The default output groups results by file and suite, then lists each failure with its code, project stack frames, console output and a command that reruns just that test. Colors turn off when stdout isn't a terminal or `NO_COLOR` is set.
+ * Default output includes failures, source, console logs and rerun commands. Set `NO_COLOR` to disable color.
  *
- * ## Hand the output to a coding agent
+ * ## Share a failure
  *
- * Use `dyno --llm` for a compact Markdown summary with failure locations, output and rerun commands. For the full result, follow the path to `run.json`. Choose either `--llm` or `--json`. See [Work with a coding agent](guide.md#work-with-a-coding-agent) for an example.
+ * Use `--llm` for a short [Markdown report](guide.md#work-with-a-coding-agent). You can’t combine it with `--json`.
  *
- * [Saved reports](guide.md#saved-reports) give you portable HTML, JSON, and JUnit after the session stops. Add `--report-images` to include captured PNGs.
+ * [Saved reports](guide.md#saved-reports) include HTML, JSON and JUnit. Add `--report-images` for screenshots.
  */
 
 import { Command, CommanderError, InvalidArgumentError, Option } from 'commander';

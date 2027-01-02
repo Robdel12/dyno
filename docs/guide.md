@@ -1,73 +1,44 @@
 <!-- Generated from source JSDoc. Run npm --prefix site run generate -- --write-markdown. -->
 # Using Dyno
 
-Dyno runs your tests right next to your app. Clicks, typing and assertions stay in the browser, so you skip the round trip to Node on every step. Built-in timings show you which tests are slow and where the time went.
+Dyno runs your tests right alongside your app. You can fill out a form, hit Save and check the result without a trip back to Node for every step.
 
 ## How fast is it?
 
-We ran both tests in the [contact demo](../examples/demo) 50 times each. **100 test executions took 5.83 seconds**, including starting the app, launching Chromium, writing reports and shutting everything down.
+We ran both tests in our contact demo 50 times each on one Chromium worker. All **100 took 5.83 seconds**, startup and cleanup included. That’s the median of five runs. [Try it yourself](guide.md#time-the-contact-demo).
 
-That’s the median of five runs on an M4 Max with one headless Chromium worker and Node 24. The demo is small. One test fills out a form, saves it over HTTP and checks the response on screen. The other opens a fresh page and checks the form is empty. [Try the same run](guide.md#time-the-contact-demo), then measure a workflow in your own app.
+## What’s taking so long?
 
-## Where did the time go?
+We named Dyno after the graph you get when you put a car on the rollers. Here, the line climbs as tests finish. Click the flat spot to find the slow one, then hit **Compare runs**.
 
-Dyno gets its name from the dyno graph you get after putting a car on the rollers. Each test run draws a curve. It climbs as tests finish. A long, flat stretch tells you one test took a while.
+Run `npx dyno --ui`, pick a test and open **Timings**. You’ll see how long each hook, page load and screenshot took.
 
-In the example, importing 500 contacts takes 1.24 seconds. Choose **Compare runs** to see the same test take 180 milliseconds. The dotted line is the previous run. You can see exactly where the two runs pulled apart.
-
-Run `npx dyno --ui` and open **Slowest tests** in the reporter. Pick a test and open **Timings**. Was it the setup hook, the page load or the screenshot? Dyno records those timings automatically. Give a workflow a name with `step()` to see how long it took from the click to the result.
-
-```js
-await step('Save contact', async () => {
-  await I.find('Name').then.fill('Robert');
-  await I.click('Save');
-  await I.find('Contact saved').visible();
-});
-```
-
-If the tests are quick but the command still takes forever, [check the session timings](guide.md#read-the-numbers). They include work outside the tests, like building the test bundle, waiting for your server and cleaning up.
-
-## Test what people do in your app
-
-That last assertion checks the confirmation. If you’re fixing a bug where a saved contact disappears after a refresh, reopen the list and look for Robert. The confirmation alone would’ve missed it.
-
-[Interactor.js](https://github.com/wwilsman/interactor.js) reads the app’s DOM directly and waits for the result. Open DevTools to debug the test where it runs. The app keeps its full viewport while you inspect it.
-
-[Write your first test](guide.md#write-your-first-test) or [move a test from Playwright](guide.md#move-from-playwright).
-
-## Where to go next
-
-- [How to write a good test](guide.md#how-to-write-a-good-test) explains what to assert and what Dyno checks for you.
-- [Browser setup](browsers.md) covers managed browsers and opening the test URL yourself.
-- [Work with a coding agent](guide.md#work-with-a-coding-agent) covers writing tests, reading failures and checking a fix.
-- [API reference](api.md) lists the functions, options and types you can use.
+[How to write a good test](guide.md#how-to-write-a-good-test) · [Move from Playwright](guide.md#move-from-playwright) · [API reference](api.md) · [Docs for agents](guide.md#work-with-a-coding-agent)
 
 ## Write your first test
 
-Pick one thing that already works in your app. We’ll save a contact and check the confirmation. You can follow along with any form that has a label, a button and a visible result.
+Pick a form in your app. We’ll fill it out, save it and check what shows up.
 
 ### Install Dyno
 
-You’ll need Node 24 or newer and a project that can load ES modules. If your package explicitly sets `"type": "commonjs"`, put the tests and config in a separate ES module package.
-
-Install Dyno as a dev dependency. The next version uses GitHub. Tagged releases use the matching npm package.
+You’ll need Node 24 or newer. If your app sets `"type": "commonjs"`, put the tests and config in a separate ES module package.
 
 ```sh
 npm install --save-dev github:Robdel12/dyno
 ```
 
-Once you’ve installed Dyno, create the starter files and download Chromium.
+Now create the starter files and install Chromium.
 
 ```sh
 npx dyno init
 npx dyno install
 ```
 
-`init` creates `dyno.config.js` and `tests/browser/home.test.js`. If either file exists, it stops before writing anything. Commit your lockfile so everyone gets the same version.
+`init` creates `dyno.config.js` and `tests/browser/home.test.js`. It stops if either file exists. Commit your lockfile.
 
 ### Point it at your app
 
-In `dyno.config.js`, use the command you normally run and the URL it prints. For example, if your dev server listens on port 5173, change the port below.
+In `dyno.config.js`, use your usual dev command and the URL it prints.
 
 ```js
 export default {
@@ -80,11 +51,11 @@ export default {
 };
 ```
 
-Dyno starts the server for you. If you already have it running locally, `reuseExistingServer` lets Dyno use it and leave it running afterward.
+Already running the app locally? `reuseExistingServer` lets Dyno use it and leave it running.
 
 ### Test the result
 
-The starter looks for “Welcome” on your home page. Change that text to something your app shows, or replace `tests/browser/home.test.js` with a workflow like this one. Update the route, field label and confirmation to match your app.
+The starter looks for “Welcome”. Replace `tests/browser/home.test.js` with your own test. Here’s one for a contact form.
 
 ```js
 import { describe, test } from '@dyno-test/dyno';
@@ -99,7 +70,7 @@ describe('Contacts', () => {
 });
 ```
 
-`app.goto` opens the page. `I` is your Interactor. It finds the field by its label and waits for the confirmation after you click Save. Await every action and assertion so the test can’t finish before the work does.
+`I` is [Interactor.js](guide.md#interact-with-the-app). It finds the field by its label and waits for “Contact saved” to appear. Await each action and assertion.
 
 ### Run it
 
@@ -108,17 +79,17 @@ npx dyno doctor
 npx dyno --ui
 ```
 
-`doctor` checks your config, bundle and browser setup. With `--ui` you can watch the test run. Change the expected confirmation to something you know is wrong, rerun and read the failure. Put it back and check that the test passes.
+`doctor` checks your setup. `--ui` lets you watch the test. Try changing “Contact saved” to something wrong. Read the failure, then change it back.
 
-Use `npx dyno` for a headless run. Next, [choose what to assert](guide.md#how-to-write-a-good-test) or [learn how to find controls](guide.md#interact-with-the-app).
+Run `npx dyno` for a headless run. Next up, [what should you assert?](guide.md#how-to-write-a-good-test)
 
 ## How to write a good test
 
-Start with the bug you’d hate to ship. Imagine a customer changes their email address, sees “Saved”, then comes back tomorrow and finds their old address. What would your test need to do to catch that?
+You change your email, hit Save and see “Profile saved”. You come back tomorrow and there’s your old email. A test that stopped at “Profile saved” would’ve passed.
 
-### Check the promise you made
+### Reopen the profile
 
-Use a test account that starts with a different address. Change it through the form, then open the profile again. If the app only changed what’s on screen, the last assertion will fail.
+[Sign in](guide.md#set-up-real-app-data) with a different email so you can tell whether the change stuck.
 
 ```js
 import { describe, test } from '@dyno-test/dyno';
@@ -136,41 +107,39 @@ describe('Profile', () => {
 });
 ```
 
-This example assumes your [test setup](guide.md#set-up-real-app-data) signs in a fresh account. If the account already has that email, a broken Save button could go unnoticed. Pick data that makes the change obvious.
+The last line catches the bug. Run the test before you fix it. If it passes, you’ve still got work to do.
 
-For a bug about another person seeing the change, [open a second session](guide.md#test-two-people-together) and check their view. For an email delivery bug, check the message in a test mailbox. A banner saying “Sent” only tells you what the sender saw.
+If someone else should see the change, [check their view](guide.md#test-two-people-together). If they should get an email, check the test inbox.
 
-### Let the app tell you when it’s ready
+### Wait for what you need
 
-`app.goto()` waits for the document. Your app might still be loading the profile. Interactor waits for the field and retries an assertion until it matches or reaches its deadline. Await each action and check the state you actually need next.
+`app.goto()` waits for the document. Your app might still be loading the profile. Interactor waits for the field and retries the assertion until it matches or times out.
 
-A sleep makes a fast run slower and still fails on a slow machine. If a test flakes, look for a missing signal, shared data or a request that outlived the previous test. [Run it repeatedly](guide.md#repeat-while-developing) while you work out which one.
+Skip the sleep. If the test flakes, [repeat it](guide.md#repeat-while-developing) and check for shared data or requests left over from the last test.
 
 ### Choose where to test
 
-- For a discount calculation, give the function a few prices and check the totals.
-- For an API used by another service, send a real request and check the response.
-- For a checkout flow, use the browser. Fill out the form, place the order and check the receipt.
+Test the discount math with a few prices. Test an API with a real request. For checkout, use the browser and check the receipt.
 
-It’s fine to set up an order through a factory when you’re testing a refund. If you’re testing checkout, creating that order through the factory would skip the part you care about. Keep your own code real. Fake an external service, the clock or randomness when you need control over it.
+I’d happily use a factory to create an order for a refund test. For checkout, that’d skip the whole point of the test. Keep your app code real. Fake an outside service, time or randomness when you need to.
 
 ### What Dyno enforces
 
-Dyno requires named suites and unique test names within a suite. It rejects focused tests in CI by default. It reports application errors and fails required operations a browser can’t perform. A fresh document gives each test a clean page, but cookies, local storage and database records can carry over. [Reset the state your test depends on](guide.md#set-up-and-clean-up).
+Dyno requires named suites and unique test names within each suite. It reports app errors, fails a test if the browser can’t do what it requires and rejects `.only` in CI by default.
 
-Dyno can’t tell whether you chose the right assertion. Before you trust a new regression test, reproduce the bug with it. Read the failure, make the fix and run the test again. If the test passed before the fix, you’ve got more work to do.
+Each test gets a fresh page. Cookies, storage and database records can stick around. [Reset what your test uses](guide.md#set-up-and-clean-up).
 
 ## Move from Playwright
 
-Pick one Playwright test you trust. Run it once and write down what it proves, including any checks after navigation or reload. Keep that outcome the same while you move it.
+Start with a Playwright test you trust. What would have to break for it to fail? Make sure the Dyno test catches the same bug.
 
 ### Set up your app
 
-Follow [Write your first test](guide.md#write-your-first-test) to install Dyno and point `webServer` at your app. Keep your existing app server and test data. Put the new test in `tests/browser` and keep your old runner from collecting that directory.
+[Install Dyno](guide.md#write-your-first-test) and use your existing server and test data. Keep Playwright out of Dyno’s `tests/browser` directory.
 
-### Port one workflow
+### Save a contact
 
-Here’s a Playwright Test example for a form that shows a confirmation after saving.
+Here’s the Playwright test.
 
 ```js
 import { test, expect } from '@playwright/test';
@@ -183,7 +152,7 @@ test('saves a contact', async ({ page }) => {
 });
 ```
 
-Here’s the same workflow in `tests/browser/contacts.test.js`.
+Here’s the Dyno version in `tests/browser/contacts.test.js`.
 
 ```js
 import { describe, test } from '@dyno-test/dyno';
@@ -198,7 +167,7 @@ describe('Contacts', () => {
 });
 ```
 
-`I` finds the field by its label and the button by its text. If there are two Save buttons, [scope the interaction](guide.md#work-within-a-component) to the form you mean. When the accessible role or name is part of the requirement, keep an explicit check for it. Text alone doesn’t prove either one.
+`I` finds Name by its label and Save by its text. Two Save buttons? [Scope the search](guide.md#work-within-a-component) to the form. If you’re testing the accessible role or name, check it explicitly.
 
 ### What changes in Dyno
 
@@ -211,9 +180,9 @@ describe('Contacts', () => {
 | Node fixtures and database clients | Keep them in [Node setup](guide.md#set-up-real-app-data). Pass plain data into the test. |
 | Screenshot comparisons | `app.screenshot` captures a PNG. Keep the service or tool that compares it to a baseline. |
 
-A Playwright Test fixture usually gives you a fresh browser context per test. Dyno gives you fresh documents. If you relied on context isolation for sign-out, reset cookies and storage explicitly. Run the new test twice, then alongside another test that signs in as a different user.
+Playwright Test usually gives each test a fresh browser context. Dyno gives it fresh documents. Reset cookies and storage yourself. Try running the test twice, then after a test that signs in as someone else.
 
-### Check the cutover
+### Run both tests
 
 ```sh
 npx dyno --file contacts.test.js --ui
@@ -221,21 +190,17 @@ npx dyno --file contacts.test.js --repeat 3
 npx dyno
 ```
 
-Compare browsers, assertions, screenshots and skipped cases. [Check the limits](guide.md#current-limits) before deleting a test that depends on cross-origin access or a browser feature. For a speed comparison, use the same app build, data, workers and capture settings. Include startup and cleanup.
+Compare the assertions, browsers, screenshots and skips. [Check the limits](guide.md#current-limits) before removing the old test. For speed, use the same build, data, workers and screenshots. Count startup and cleanup too.
 
-Once the replacement covers the original behavior, remove the old test. When the last one moves, update your test command and CI, then remove unused Playwright Test config and dependencies. Dyno includes `playwright-core` for managed browsers. You don’t need to import it.
+Once the last test moves, update CI and remove the Playwright Test config and dependency. Dyno includes `playwright-core` for managed browsers.
 
 ## Work with a coding agent
 
-Give the agent the user’s problem, a way to run the app and an observable result. “The new email disappears when I reopen Settings” gives it a much better test to write than “add coverage for Profile”.
+Tell the agent what broke and how you’d check the fix. Give it your `dyno.config.js`, a nearby test and the setup that creates its data.
 
-### Give the agent a starting point
+### A prompt you can use
 
-Ask it to read the project’s `dyno.config.js`, the closest browser test and the setup that creates its data. Use the docs for the version in your lockfile. Every published page has a Markdown link. The [docs index for agents](https://robdel12.github.io/dyno/next/llms.txt) lists the guides and API pages for this version.
-
-Here’s a prompt you can adapt.
-
-> Reproduce the profile bug using an account with a different email. Change the email through the form, save, reopen Settings and check the value. Run the test before fixing the bug and show me where it fails. Reuse our setup and interactors. Keep the real save request and database write. After the fix, run the test and the rest of the profile suite.
+> My new email disappears when I reopen Settings. Write a test that changes it through the form, saves and reopens Settings. Use our factories and the real save request. Show me the failure before you fix it. Then run the profile suite.
 
 ### Read a failure
 
@@ -244,19 +209,19 @@ npx dyno doctor
 npx dyno --file profile.test.js --llm
 ```
 
-`--llm` prints Markdown with the failure, source excerpt, stack, recent console output and a rerun command. It leaves out passing tests and progress messages. Check the process exit code, then follow the path to `run.json` for the full results. Run `npx dyno --json` separately if a tool needs one event per line.
+`--llm` prints failures, nearby code, console output and a rerun command in Markdown. Check the exit code. Follow the path to `run.json` for everything else. For one JSON event per line, use `--json` instead.
 
-Check which part failed. If the app never started, fix the command or URL first. If an assertion failed, check the actual page, the starting data and the last action before changing the expectation. [Open the reporter](guide.md#open-the-reporter) to inspect the app.
+If an assertion fails, [look at the app](guide.md#open-the-reporter) and check the starting data before changing the expectation.
 
-### Verify the fix
+### Check the fix
 
-Run the smallest failing selection, then the whole suite. Keep the original assertion, browser coverage and cleanup. Report any skipped or unfinished tests and whether you could reproduce the bug. A longer timeout or a new screenshot baseline needs an explanation.
+Rerun the failing test, then the suite. Ask what failed before the fix, what passed afterward and what got skipped. Keep secrets and customer data out of reports.
 
-Keep secrets and real customer data out of console output, test names and screenshots. Read the report before sharing it.
+Use the docs for the version in your lockfile. The [Markdown index](https://robdel12.github.io/dyno/next/llms.txt) links to every guide and API page for this version.
 
 ## Interact with the app
 
-Use `app` to open a page and `I` to work with what’s on it. `I` is [Interactor.js](https://github.com/wwilsman/interactor.js). It runs in the browser and follows your app as you navigate.
+Use `app` to open a page and `I` to interact with it. `I` is [Interactor.js](https://github.com/wwilsman/interactor.js) running in your browser.
 
 ```js
 await app.goto('/contacts/new');
@@ -265,11 +230,11 @@ await I.click('Save');
 await I.find('$([role=status])').text('Contact saved');
 ```
 
-`app.goto` waits for the document. The last assertion waits for the result you care about. You don't need a sleep between those steps.
+`app.goto` waits for the document. The last line waits for the confirmation.
 
-### Find what someone would use
+### Find a field or button
 
-Start with the text on a button or the label on a field. Strings match the whole text, including placeholders. A regular expression can match part of it. When you need a specific element, put a CSS selector inside `$(...)`.
+Try the label, placeholder or button text first. Strings match the whole thing. Use a regex for part of it or `$(...)` for CSS.
 
 ```js
 await I.find('Email').then.fill('rob@example.com');
@@ -277,9 +242,9 @@ await I.find(/Contact saved/).rendered();
 await I.find('$(input[name=email])').value('rob@example.com');
 ```
 
-`rendered()` checks displayed content, including below the fold. `visible()` also requires it to be in the viewport. Assertions retry until they match, then continue immediately. `expectTimeout` sets the assertion deadline.
+`rendered()` includes content below the fold. `visible()` also checks the viewport and whether anything covers the element. Assertions retry until they pass or hit `expectTimeout`.
 
-If saving takes you to the dashboard, wait for the URL to change with an assertion callback.
+If saving redirects to the dashboard, wait for the URL.
 
 ```js
 await I.assert(
@@ -290,16 +255,16 @@ await I.assert(
 
 ### Work within a component
 
-If two forms have an Email field, start with the form you mean. `scope()` finds it again after navigation, so you can reuse the scope in the same test.
+Two forms with an Email field? Pick the form first. `scope()` finds it again after navigation.
 
 ```js
 let contact = I.scope('$(form[aria-label="Contact"])');
 await contact.find('Email').then.fill('rob@example.com');
 ```
 
-A missing root fails. Create scopes before chaining. Use `I.scope(selector)` rather than `I.find(selector).then.scope()`.
+Start with `I.scope()` before chaining actions. A missing form fails the test.
 
-`fill()` replaces an editable input or textarea value and sends input/change events. Use `upload()` for a file input.
+`fill()` replaces the value and fires input and change events. For files, use `upload()`.
 
 ```js
 await contact.find('Attachment').then.upload({
@@ -309,11 +274,11 @@ await contact.find('Attachment').then.upload({
 });
 ```
 
-Pass no files to clear the input. Use [custom interactors](guide.md#custom-interactors) when these actions form a workflow you'll share.
+Call `upload()` with no files to clear it.
 
-### Check the right thing
+### Check part of a message
 
-`contains(selector)` looks for a matching descendant. If you only know part of a message, use a regular expression or check the text inside a specific region.
+`contains(selector)` looks for an element. For part of a message, try a regex or read the text directly.
 
 ```js
 await I.scope('$([role=status])').assert(
@@ -321,11 +286,11 @@ await I.scope('$([role=status])').assert(
 );
 ```
 
-Ordinary actions use DOM methods and synthetic events. For browser defaults such as Tab order or CSS hover, use [native browser behavior](guide.md#native-browser-actions).
+For Tab order or CSS hover, use [native actions](guide.md#native-browser-actions). Group steps you repeat in a [custom interactor](guide.md#custom-interactors).
 
 ## Suites and selection
 
-Group related workflows with `describe`. If every test starts on the login page, open it in `beforeEach`. Leave the steps that explain the behavior in the test.
+Group related tests with `describe`. If they all start on the login page, open it in `beforeEach`.
 
 ```js
 import { describe, test, beforeEach } from '@dyno-test/dyno';
@@ -342,13 +307,13 @@ describe('Authentication', () => {
 });
 ```
 
-Every test and hook belongs inside a `describe`. You can nest suites or have several at the top level. Suite definitions are synchronous. Put async work in hooks or tests.
+Put tests and hooks inside `describe`. You can nest suites. Keep async work in hooks and tests.
 
 ### Set up and clean up
 
-`beforeEach` runs from the outer suite inward. `afterEach` runs from the inner suite outward, including after failure for suites the test entered. Cleanup gets fresh APIs and its own budget, so one failed assertion doesn't use up the cleanup time.
+`beforeEach` runs from the outside in. `afterEach` works back out, even if a test fails. Cleanup gets fresh APIs and its own timeout.
 
-Each test starts with fresh app and test documents. Cookies, browser storage, service workers and backend records persist. Reset those through your app's fixtures and hooks. Use Node teardown for resources that outlive a test. [Configuration](guide.md#configure-your-project) covers that setup.
+A fresh page can still have yesterday’s cookies. Reset storage, service workers and app data in your [setup](guide.md#configure-your-project) or hooks.
 
 ### Run just what you're editing
 
@@ -359,17 +324,17 @@ dyno --test 'Authentication › opens registration'
 dyno --id '<ID from test discovery/results>'
 ```
 
-File, suite and ID flags can repeat. Different kinds narrow the selection together. If a short test name is ambiguous, Dyno tells you how to pick one.
+Repeat a flag to include more files, suites or IDs. Combine flags to narrow the list. Dyno tells you when a name matches more than one test.
 
-Use `test.only` or `describe.only` for local focus. CI rejects them by default. `test.skip('later')` and `describe.skip` report skipped tests without running their hooks or bodies.
+Use `test.only` or `describe.only` locally. CI rejects both by default. `test.skip('later')` and `describe.skip` skip the hooks and tests.
 
-Names must be unique within a suite. Stable IDs use the file, suite path and test name, so adding or reordering other tests doesn't change them. The reporter uses those IDs for reruns.
+Give each test a unique name in its suite. The file, suite path and name make up its ID.
 
 ## Test two people together
 
-If a visitor sends a message, can the support agent see it without refreshing? Leave the inbox open in the first window. Use `session()` to open a visitor with separate cookies and storage. This example assumes your setup signs in the agent and connects both people to the same conversation.
+Can a support agent see a new message without refreshing? Sign in as the agent, open the inbox, then use `session()` to send a message as a visitor. Both people need access to the same conversation.
 
-Define the visitor’s actions with `workflow()` at the top of the file. The visitor runs the whole function in their browser. Only the workflow name, input and result travel between windows.
+Define the visitor’s `workflow()` at the top of the file. It runs in the visitor’s browser.
 
 ```js
 import { describe, test, workflow } from '@dyno-test/dyno';
@@ -392,21 +357,25 @@ describe('Inbox', () => {
 
 ### What the windows share
 
-Pass plain JSON to `run()` and return plain JSON or nothing. Await each workflow before starting another in the same window. A workflow loads its own copy of the test module, so it can't close over the test’s variables. Each participant gets the same project fixtures and backend. Hooks run once in the primary window. All participants share the test deadline.
+Each session gets its own cookies and storage. Everyone shares the backend, fixtures and test timeout. Hooks run once in the main window.
+
+Pass plain JSON to `run()`. Return JSON or nothing. A workflow can’t read the test’s local variables. Await it before starting another in that window.
 
 ### Open another tab
 
-Use `await visitor.tab('Another tab')` for the same visitor or `await session('Second inbox', { share: true })` for the same agent. Tabs share cookies and local storage. Each has its own session storage and can resize independently. Grant clipboard permissions from the session’s first window. Use `await visitor.close()` to test someone leaving early.
+Use `await visitor.tab('Another tab')` for the visitor or `await session('Second inbox', { share: true })` for the agent. Tabs share cookies and local storage. Each has its own session storage and size.
+
+Grant clipboard permissions in the first window. Call `await visitor.close()` to test what happens when the visitor leaves.
 
 ### Debug a conversation
 
-Call `app.pause()` from the primary test in `--ui` mode. A failure names the participant so you can tell which side to investigate.
+Failures name the participant. In `--ui` mode, call `app.pause()` from the main test to take a look.
 
-Participants require a managed browser. A test can have up to eight additional windows open, each with a unique name. Manual runs that call `session()` fail with an explanation.
+You’ll need a managed browser. You can open eight extra windows at once. Give each one a different name.
 
 ## Custom interactors
 
-If five tests fill in the same login form, you’re going to have five tests to edit when it changes. Put the steps in one action and give it a name you’d use in conversation, like `signIn`.
+Five tests use the same login form? Give them one `signIn` action to call. When the form changes, you’ve got one place to fix it.
 
 ```js
 // tests/interactors/login.js
@@ -430,7 +399,7 @@ export let LoginForm = defineInteractor({
 });
 ```
 
-In a test that receives `I` and `step`, try signing in with the wrong password.
+Now try a bad password.
 
 ```js
 import { LoginForm } from './interactors/login.js';
@@ -440,26 +409,26 @@ await step('Sign in', () => login.signIn({ email: 'alex@example.test', password:
 await login.assert.hasError('Check your password');
 ```
 
-Share the definition. Bind it to each test’s own `I`. Each binding gets the test's scope, assertion settings and cancellation signal. It follows the app after navigation without caching elements or changing other interactors.
+Share `LoginForm` and bind it to each test’s `I`. It follows navigation and uses that test’s scope, timeout and cancellation signal.
 
 ### Compose smaller components
 
-Suppose each post on a page has its own reply box. Bind your `Composer` to the `Post` you’re replying to. Your app supplies both interactors and `postSelector`.
+Say every post has a reply box. Bind your `Composer` to the post you’re replying to.
 
 ```js
 let reply = Composer(Post(I, postSelector(words)), '$([aria-label="Reply"])');
 await reply.write('I remember this storm.');
 ```
 
-Use async actions and await each operation. Interactor's generator actions and `.then` chains work too, and `scope()` keeps your custom methods.
+Await each action. Generator actions and `.then` chains work too. `scope()` keeps your custom methods.
 
-Assertions receive `$` for the current subject and `root()` for the component root. Return a boolean, including `false` when content is missing. Interactor treats `undefined` as success for callbacks that throw on failure. Custom assertions support `.not` and failure-message objects.
+`$` is the current element. `root()` returns the component. Return `false` if something’s missing. Interactor treats `undefined` as success so assertions can throw on failure. You can also use `.not` and failure-message objects.
 
-Keep navigation, fixture requests, screenshots and named steps in the surrounding workflow. TypeScript infers custom method arguments. Use `InteractorContext` when annotating assertion callbacks.
+Keep navigation, fixtures, screenshots and steps in the test. TypeScript infers arguments. Use `InteractorContext` for assertion callbacks.
 
 ## Configure your project
 
-Start with your app's command and URL. Paths are relative to `dyno.config.js`.
+Set the command and URL you use locally. Paths start at `dyno.config.js`.
 
 ```js
 import { defineConfig } from '@dyno-test/dyno/config';
@@ -473,7 +442,7 @@ export default defineConfig({
 });
 ```
 
-By default a test has 10 seconds, including startup and hooks. Interactor waits up to 2 seconds for each assertion. If a test runs out of time, [check the timings](guide.md#understand-where-time-goes) before changing `timeout` or `expectTimeout`. A longer wait won’t help if the account is signed out.
+Tests get 10 seconds, including hooks and startup. Assertions get up to 2 seconds. [Check the timings](guide.md#understand-where-time-goes) before bumping `timeout` or `expectTimeout`.
 
 <details>
 <summary>All options and defaults</summary>
@@ -512,7 +481,7 @@ By default a test has 10 seconds, including startup and hooks. Interactor waits 
 
 ### Set up real app data
 
-If you need a database or a signed-in account, add `setup: './tests/setup.js'` to your config. Dyno loads that file in Node before the run. Here’s how you’d wire up your project’s own `startTestProject` helper in `tests/setup.js`.
+Add `setup: './tests/setup.js'` to your config. Dyno runs that file in Node before the tests.
 
 ```js
 import { startTestProject } from './support/project.js';
@@ -522,17 +491,17 @@ export default async function setup({ session, signal, onCleanup }) {
 }
 ```
 
-`startTestProject` is your helper. Return `webServer` overrides, app `env`, JSON-safe `fixtures` for tests, and a `teardown` function. Keep credentials out of browser fixtures. Register cleanup with `onCleanup` as you acquire each resource. These callbacks run even if setup throws. Setup messages go to stderr.
+You write `startTestProject`. It can return `webServer` overrides, `env`, `fixtures` and `teardown`. Only put JSON you’d share with the browser in `fixtures`.
 
-Say you’re testing a refund. Create a paid order with your app’s factory and pass its ID to the test in `fixtures`. Open that order in the browser and issue the refund through the app. If the next test needs a paid order too, give it a new one.
+For a refund test, create a paid order and pass its ID to the browser. Give the next test its own order.
 
-For data that changes per test, use `beforeExecution` or call [named app fixtures](guide.md#named-app-fixtures) from the browser. For concurrent runs, [give each worker its own resources](guide.md#concurrent-runs).
+Use `beforeExecution` for data you need before each test’s hooks. That time counts toward the test timeout. Use [named fixtures](guide.md#named-app-fixtures) to create data mid-test.
 
 ### Clean up after interrupted runs
 
-Dyno runs cleanup when you quit normally, close the terminal or press Ctrl-C. If the machine loses power or you force the process to quit, your test database or containers might still be around tomorrow.
+Register cleanup with `onCleanup` as you go. Dyno runs it even if setup fails or you press Ctrl-C. A crash can still leave a database or container behind.
 
-Give resources a name that includes `session.id`. On the next run, Dyno passes any unfinished sessions to your setup module’s optional `reclaim` function. Here both helpers belong to your app. Make `stopTestProject` safe to call even if setup only made it halfway through.
+Include `session.id` in resource names so your `reclaim` function can find them. Make your cleanup safe to run twice.
 
 ```js
 import { startTestProject, stopTestProject } from './support/project.js';
@@ -547,21 +516,21 @@ export async function reclaim({ session }) {
 }
 ```
 
-Reclaim runs before setup, once per interrupted session. If it fails, Dyno reports why and tries again on the next run. Without a `reclaim` export, Dyno tells you a session ended early so you can clean up by hand.
+Dyno calls `reclaim` before setup for each interrupted session. If it fails, Dyno tries again next time. Without it, you’ll get a reminder to clean up.
 
 ### Finish work before reusing resources
 
-If an import is still writing rows when the next test resets the database, you’ve got a race. Return a `drain` function from setup. Have it stop new work, release any requests you’ve held open and wait for jobs to finish.
+If an import is still writing rows when the next test clears the database, you’ve got a race. Return `drain` from setup to stop new work and wait for jobs to finish.
 
-Between tests Dyno retires the old document, then calls `drain({ runId, executionId, workerId, test, signal })`. It runs once per non-skipped execution, including the last one before results are saved. The final app can stay open for inspection, so drain must still stop it from starting new backend work. Its duration appears in session timings.
+Dyno calls `drain({ runId, executionId, workerId, test, signal })` after each test that ran. The last page can stay open for inspection. Stop its backend work too.
 
-Keep draining within `cleanupTimeout` and honor its cancellation signal. A failure ends the session and saves accepted results. Remaining tests stay unassigned. Dyno waits for your callback before releasing resources, so ignoring cancellation can delay shutdown. Teardown must still work after a drain failure.
+Respect `signal` and `cleanupTimeout`. Dyno waits for cleanup. If it fails, the run stops and Dyno saves the results it has. Teardown still runs.
 
-Use shared setup for session resources, worker setup for private resources, and `beforeExecution` to prepare each scenario before browser hooks. Preparation uses part of the test timeout. Browser work gets the remaining time. Timings show preparation and cleanup separately. For a multi-process app, use one project command to start the stack and handle shutdown.
+Running in parallel? [Give each worker its own resources](guide.md#concurrent-runs).
 
 ## Connect your app server
 
-Give Dyno the command you already use to start your app and its URL. Your server still handles routes, assets, API calls, and hot reload.
+Use the same dev server you already run. Your app keeps its routes, API and hot reload.
 
 ```js
 export default {
@@ -574,31 +543,31 @@ export default {
 };
 ```
 
-Pick a line your server prints once it’s listening. Set `ready` to that text or a regular expression that matches it. Dyno then sends a HEAD request. Even a 401 or 404 tells Dyno the server is answering. There's no fixed startup sleep.
+Set `ready` to text or a regex that matches your server’s startup message. Dyno then sends a HEAD request. Even a 401 or 404 tells us the server’s up.
 
 ### Start and stop
 
-Dyno reuses a responding server only with `reuseExistingServer: true` and leaves it running afterward. Otherwise, it starts `command` in `cwd` with `env`. Use a shell string or an argv array such as `['node', 'server.js']`.
+With `reuseExistingServer: true`, Dyno leaves an existing server alone. Otherwise it runs `command` in `cwd` with `env`. Pass a string or an array like `['node', 'server.js']`.
 
-When a run ends or fails, Dyno stops the processes it started, including descendants. Dyno gives them time to exit before forcing them to stop. Reused servers and manually opened browsers remain yours.
+Dyno stops what it starts, including child processes.
 
 ### How the app reaches the browser
 
-The browser loads Dyno's gateway, which forwards app requests and WebSockets to `webServer.url`. The app fills the main window. Tests load in a companion window and read the app's DOM directly. A small injected script reports readiness and errors and hosts the reporter iframe. Your app needs no test imports.
+Dyno forwards requests and WebSockets to `webServer.url`. Your app gets the full window. Tests run in a second window and read the app’s DOM directly. A small script reports errors and loads the reporter.
 
-Redirects to the app are rewritten to the gateway origin. Dyno translates same-origin Origin/Referer headers and matching cookie domains, preserving cookie security attributes. External redirects stay external.
+Dyno rewrites local redirects, origin headers and matching cookie domains. It preserves cookie security flags and leaves external redirects alone.
 
-The app receives `DYNO_URL`, the gateway origin. Use it as your public URL for OAuth or WebAuthn. The browser sees that origin and your app server receives its own Host header. Root-relative URLs work best.
+For OAuth or WebAuthn, use `DYNO_URL` as your app’s public URL. That’s the origin the browser sees.
 
 ### If the app blocks the runner
 
-Dyno preserves CSP and isolation headers and uses an existing script nonce when available. Give your app an explicit test configuration if it blocks injection, the reporter iframe, or same-origin window access. Changing isolation policy or navigating cross-origin can disconnect the companion and is unsupported.
+Dyno keeps your CSP and isolation headers and reuses an existing script nonce. Check that your test config allows the script, reporter iframe and same-origin window access. Visiting another origin can disconnect the test.
 
-The gateway accepts UTF-8 HTML, including gzip, deflate, and Brotli, up to 10 MB decoded. See [current limits](guide.md#current-limits) for origin and browser requirements.
+Use UTF-8 HTML under 10 MB decoded. Gzip, deflate and Brotli work. [See limits](guide.md#current-limits).
 
 ## Named app fixtures
 
-Suppose you’re testing a contact search. Your test needs someone to find. Give the test a way to create that person through the same factory your app uses, then search through the UI.
+Testing search? Create someone to find with your app’s factory, then search through the UI.
 
 ```js
 await app.fixture('seed.user', { email: 'alice@example.test' });
@@ -607,11 +576,11 @@ await I.find('Search').then.fill('alice');
 await I.find('alice@example.test').visible();
 ```
 
-If you’re testing signup, create the account through the signup form instead. A fixture would skip the behavior you’re trying to test.
+For signup, I’d fill out the form. A fixture would skip the part we’re testing.
 
 ### Connect your app’s factories
 
-`seed.user` is a name you choose. Register it in the **test server only**. The example assumes your server already has a database, factories and a way to pause requests and stop jobs. Pass the worker ID and a private token from Node setup to that server. Return only the fields the test needs.
+You choose the name `seed.user`. Register it **only on your test server**. Pass the worker ID and a private token from Node setup. Your app provides the database, factories and job controls.
 
 ```js
 import { defineFixtureOperations, createFixtureController, createFixtureHttpHandler } from '@dyno-test/dyno/fixtures';
@@ -632,11 +601,11 @@ let controller = createFixtureController({
 let handleFixtures = createFixtureHttpHandler(controller, { token: privateControlToken });
 ```
 
-Call `handleFixtures(request, response)` before your normal Node app handler. It returns whether it handled the request. Keep it reachable while app requests are paused. If your framework already parses requests, call `controller.dispatch()` directly.
+Call `handleFixtures(request, response)` before your app handler. If it returns `true`, you’re done. Keep it reachable when app requests pause. Already parsing requests? Use `controller.dispatch()`.
 
 ### Reset between tests
 
-Return these callbacks from your worker setup. Use the URL and token for that worker’s test server.
+Return these callbacks from worker setup with that worker’s URL and token.
 
 ```js
 import { connectFixtureControl } from '@dyno-test/dyno/fixtures';
@@ -647,23 +616,23 @@ export function workerFixtures({ appOrigin, workerId, privateControlToken }) {
 }
 ```
 
-To reset app data safely, `pause()` must immediately return a hold with `idle({ signal })` and `resume()`. Creating the controller takes that hold, blocking new app work.
+The controller calls `pause()` right away. Return an object with `idle({ signal })` and `resume()` synchronously.
 
-Before each test, `begin` waits for existing requests, resets the app and lets requests through again. Afterward, `drain` pauses new work and calls your cleanup function so you can stop jobs and close streams. If either step fails or gets cancelled, requests stay paused. Close the controller in your app’s teardown before shutting down the database.
+`begin` waits for requests to finish, resets data and resumes traffic. `drain` pauses traffic so you can stop jobs and close streams. A failure or cancellation leaves requests paused. Close the controller before closing the database.
 
 ### What crosses the network
 
-Operations take and return JSON. If you leave out the input, the operation receives `null`. Reset can return fixture values or `undefined`. Drain returns nothing to the browser.
+Inputs and results are plain JSON. Omitted input becomes `null`. Reset can return fixtures or `undefined`. Drain returns nothing.
 
-The default routes are POST `/__dyno_fixtures__/begin`, `/call` and `/drain`. To change them, set the same base `path` on the handler and control client. The private control token stays in Node. Browser calls get a same-origin path and a token for their execution only. Calls never retry or follow redirects. Keep tokens and returned records out of logs.
+The handler accepts POSTs to `begin`, `call` and `drain` under `/__dyno_fixtures__/`. To move them, set the same `path` on both ends. Calls never retry or follow redirects.
 
-Input is limited to 64 KiB, result envelopes to 1 MiB, and JSON depth to 64. Use plain JSON. Leave out undefined properties, functions, dates, custom serializers, sparse arrays and cycles. Callback errors use fixed public messages. The original cause stays in Node.
+Keep the control token in Node. The browser gets a token for one test. Don’t log either. Inputs can be up to 64 KiB, responses up to 1 MiB and JSON up to 64 levels deep. Error details stay in Node.
 
-Cancelling a request can't undo committed writes or queued work. Honor the operation's signal. The controller waits for the operation to finish. Your app still owns jobs, service workers, database reset, shutdown, and ordinary requests that arrive late. Closing the controller uses a separate cleanup signal. Requests stay paused permanently.
+Respect the abort signal. Cancellation can’t undo a write. The controller waits for the operation to finish. Your app still needs to stop background jobs.
 
 ## Run and inspect
 
-Use `npx dyno` to run everything once. When you’re working through a failure, leave the browser open and rerun the test as you edit. These examples use `dyno` the way you’d write it in an npm script. From your terminal, prefix it with `npx`.
+Run `npx dyno` in your terminal. Inside an npm script, drop the `npx`.
 
 ```sh
 dyno                    # run and exit
@@ -671,25 +640,25 @@ dyno --ui               # inspect the app and results
 dyno --ui --watch        # rerun when tests or helpers change
 ```
 
-Dyno starts the app and stops the processes it owns when you finish. `--ui` keeps the session open for reruns. Press Ctrl-C to stop it.
+Press Ctrl-C to quit. Dyno stops the processes it started.
 
 ### Open the reporter
 
-`dyno --ui` and `dyno --watch` open the reporter in your default browser when the first run starts. To pick what runs first, set `autoRun: false` or pass `--no-auto-run`. Once the tests load, pick a test, suite or file in the reporter or run them all.
+`--ui` and `--watch` open the reporter in your default browser. Add `--no-auto-run` to pick a test before anything runs. Set `autoRun: false` to make that the default.
 
-The reporter follows reruns, so keep that tab open to watch results, run a test, suite or file, and stop the run. Pass `--no-open` to skip it. The CLI and Dyno's control room window both show its URL.
+Prefer to open it yourself? Pass `--no-open` and use the URL in the terminal.
 
-You can also press **Ctrl+Shift+D** in the app. Dyno finishes the current test, then opens the reporter over it. The app keeps its full viewport underneath.
+Press **Ctrl+Shift+D** in the app to open the reporter after the current test. The app stays full size.
 
-Start with the file/suite overview, then open a test's **Output**, **Timings** or **Application** view. You can rerun a test, suite, file or failed selection. Search and filters stay in the URL.
+Pick a test to see its output, [timings](guide.md#understand-where-time-goes) or the app itself. Rerun a test, suite, file or just the failures. Filters stay in the URL.
 
-Turn on **Pause on failure** in Run options to inspect a failing app. Continue hides the reporter before the next test. Stop cancels the run and starts cleanup. Pausing leaves app timers and requests running.
+Turn on **Pause on failure** to look around. App timers and requests keep running. **Continue** resumes the tests. **Stop** ends the run and starts cleanup.
 
-A completed interactive run keeps each worker's last app available. Rerun an earlier test to inspect it again.
+Each worker keeps its last page open. Rerun an earlier test to see its page.
 
 ### Repeat while developing
 
-Does checkout fail only when you run the whole suite? Repeat it on its own first. Then repeat the suite in different orders to see whether another test leaves something behind.
+Does checkout only fail in the full suite? Run it on its own, then shuffle the suite.
 
 ```sh
 dyno --test 'checkout' --repeat 100
@@ -698,18 +667,17 @@ dyno --suite Checkout --repeat 100 --seed checkout-race
 dyno --repeat 100 --replay .dyno/reports/<run-id>/schedule.json
 ```
 
-`--repeat 100` runs your selection 100 times in a managed headless browser. Leave off `--ui`, `--manual` and `--watch`. Setup runs once. Each round gets its own `runTimeout`, fresh test documents, hooks and fixture preparation. Storage, servers and databases can carry state between rounds. [Reset what your app needs](guide.md#finish-work-before-reusing-resources).
+`--repeat` needs a managed headless browser. Setup runs once. Each round gets its own `runTimeout` and fresh pages. [Reset shared data](guide.md#finish-work-before-reusing-resources) between tests.
 
-A failed assertion counts against the batch and the next round still runs. Dyno stops if a round exceeds `runTimeout` or if setup, cleanup, the browser or report saving fails. Ctrl-C saves the results Dyno already has. [Saved reports](guide.md#saved-reports) explains which rounds keep screenshots.
+A failed test counts against the batch but doesn’t stop it. A round timeout or a browser, setup, cleanup or report error does. Ctrl-C saves results so far.
 
 #### Reproduce a failure
 
-Start with the rerun commands in the summary. You can replay the first failing round or run the whole selection up to that round. Try the second command if the failure disappears when you run the test alone.
+Use the commands in the summary to replay the failed round or everything leading up to it. Try the latter if the failure disappears in isolation.
 
-- `--random` prints a seed. Pass it to `--seed` to repeat the sequence of test priorities. The first round uses your seed and later rounds derive theirs from it.
-- `--replay` uses the same recorded worker queues every round. Without a seed or a schedule, Dyno uses declaration order for priority.
+`--random` prints a seed. Pass it to `--seed` to repeat the test priorities across rounds. `--replay` uses the same worker queues each round.
 
-Keep your app build and starting data the same. Dyno keeps the test bundle fixed, but a replay can’t reproduce the exact moment a response came back or a background job finished.
+Keep the app and data the same. A replay can’t reproduce exactly when a request finished.
 
 ### Bring your own browser
 
@@ -717,33 +685,33 @@ Keep your app build and starting data the same. Dyno keeps the test bundle fixed
 dyno --manual --host 0.0.0.0
 ```
 
-Open the printed URL and click **Start tests** if the popup was blocked. Keep both the app and companion windows open. Closing or reloading the companion interrupts the run. Start a new one afterward.
+Open the printed URL. If the popup was blocked, click **Start tests**. Keep both windows open. Reloading the test window interrupts the run.
 
-See [browser setup](browsers.md) for manual-mode limits. Use [editing and debugging](guide.md#editing-and-debugging) for watch mode and in-test pauses, or `dyno --help` for selection and other options.
+See [browser setup](browsers.md) for manual mode and [debugging](guide.md#editing-and-debugging) for watch mode.
 
 ### Use the output in CI
 
-`dyno --json` writes one JSON event per stdout line. Config, setup, teardown and app logs go to stderr. Check the exit code. `0` passes and `1` fails. `129` means SIGHUP (a closed terminal), `130` means SIGINT, and `143` means SIGTERM. Cleanup failure exits `1`, including after interruption.
+`dyno --json` writes one event per line to stdout. Logs go to stderr. Exit codes are `0` for success, `1` for failure, `129` for SIGHUP, `130` for SIGINT and `143` for SIGTERM. Cleanup errors always exit `1`.
 
-The default output groups results by file and suite, then lists each failure with its code, project stack frames, console output and a command that reruns just that test. Colors turn off when stdout isn't a terminal or `NO_COLOR` is set.
+Default output includes failures, source, console logs and rerun commands. Set `NO_COLOR` to disable color.
 
-### Hand the output to a coding agent
+### Share a failure
 
-Use `dyno --llm` for a compact Markdown summary with failure locations, output and rerun commands. For the full result, follow the path to `run.json`. Choose either `--llm` or `--json`. See [Work with a coding agent](guide.md#work-with-a-coding-agent) for an example.
+Use `--llm` for a short [Markdown report](guide.md#work-with-a-coding-agent). You can’t combine it with `--json`.
 
-[Saved reports](guide.md#saved-reports) give you portable HTML, JSON, and JUnit after the session stops. Add `--report-images` to include captured PNGs.
+[Saved reports](guide.md#saved-reports) include HTML, JSON and JUnit. Add `--report-images` for screenshots.
 
 ## Editing and debugging
 
-When a test fails locally, open the app and rerun that test as you edit. Add `--watch` to keep the app and browser running.
+Keep the browser open and rerun tests as you edit.
 
 ```sh
 dyno --ui --watch
 ```
 
-Edits to tests or imported helpers queue a rebuild. If a run is active, Dyno waits for it before running the latest code. A build error leaves the previous results available. Fix the file to run again.
+Save a test or helper and Dyno reruns it after the current run finishes. If the build breaks, you can still see the last results.
 
-Your app keeps its own hot reload. Restart Dyno after changing config or Node setup.
+Your app handles hot reload. Restart Dyno after editing config or Node setup.
 
 ### Stop where the problem is
 
@@ -751,19 +719,19 @@ Your app keeps its own hot reload. Restart Dyno after changing config or Node se
 await app.pause('Inspect this contact');
 ```
 
-Use this in a test or setup hook with `--ui` or `--manual`. It opens the reporter immediately and suspends the test deadline. Continue hides the reporter and resumes the remaining budget.
+In `--ui` or `--manual`, this opens the reporter and pauses the test timeout. Click **Continue** to resume. App timers and requests keep running.
 
-The app's timers and requests keep running. Pause in the primary test or its setup. Participant workflows, cleanup and headless runs reject the call. For failures anywhere in a suite, use **Pause on failure** in the reporter.
+Pause in the main test or its setup. For unexpected failures, turn on **Pause on failure**.
 
 ### Check the setup first
 
-Run `dyno doctor` to check config, bundling, browser prerequisites and the app URL without launching anything. Add `--ui` or `--manual` to check that mode. The actual run still needs to start the server successfully.
+`dyno doctor` checks config, bundling, browser setup and the app URL without starting anything. Add `--ui` or `--manual` to check that mode.
 
 ### Type-check your tests
 
-Dyno transpiles TypeScript without checking it. Run your project's `tsc --noEmit`, using `moduleResolution: "Bundler"` for browser tests. Interactor's declarations don't currently support strict NodeNext checking. JavaScript editors use the same included types.
+Dyno compiles TypeScript without type-checking it. Run `tsc --noEmit` with `moduleResolution: "Bundler"`. Interactor’s types don’t support strict NodeNext yet.
 
-Extend `Fixtures` in your project to give your editor the types for data returned by Node setup.
+Extend `Fixtures` to type your setup data.
 
 ```ts
 import '@dyno-test/dyno';
@@ -773,43 +741,46 @@ declare module '@dyno-test/dyno' {
 }
 ```
 
-Config types work independently of the browser declarations.
-
 ## Saved reports
 
-When a test fails on someone else’s machine, ask for the whole report folder. You can open `index.html` in your browser with Dyno stopped. Find the failed test to see the line that failed, what the app logged and how long each step took.
+Ask for the whole report folder when a test fails on someone else’s machine. Open `index.html` to see the failure, source, logs and timings. No server needed.
 
-Reports live in `.dyno/reports/<run-id>/`. Change that with `reportDir` or `--report-dir path`. Copy the whole folder to share a report. Old reports stay until you remove them.
+Reports stay in `.dyno/reports/<run-id>/` until you delete them. Set `reportDir` or pass `--report-dir` to move them.
 
 ### Include screenshots
 
-Saved reports leave out PNGs by default. Set `reportImages: true` in `dyno.config.js` or pass `--report-images` to copy captures into the report's `images/` folder. Use `--no-report-images` to turn off copying for a run, even when the config enables it.
+Pass `--report-images` or set `reportImages: true` to copy PNGs into `images/`. Skip them with `--no-report-images`.
 
-This setting only controls the saved report copy. `app.screenshot()` still saves a PNG to `artifactsDir` (default `.dyno/artifacts`), and the live reporter and visual integrations can use it during the run. Ordinary runs leave reported source captures in `artifactsDir` after shutdown. Repeated runs remove source captures after each round is saved. For a CI upload that follows `reportImages`, upload `reportDir`.
+The live reporter uses originals in `artifactsDir` (usually `.dyno/artifacts`). Repeated runs remove those after each round. Upload `reportDir` in CI.
 
 ### Use reports in CI
 
-Each standalone run folder includes `run.json`, `junit.xml`, `schedule.json`, and `session.json`. JSON output emits a `report-saved` event. `run.json` uses `schemaVersion: 1`, stable test descriptors, outcomes, and summary counts. A screenshot copied into the report has status `captured` and relative `path` and `url` fields. When copying is disabled, the attachment has status `omitted`, a reason, and capture metadata.
+When you see `report-saved` in JSON output, the folder is ready.
 
-Runs are `completed` or `interrupted`. Tests without accepted results are `not-run`. Failures retain their phase and source context. JUnit adds an error case for interruption, so an unfinished run can't look green.
+- `run.json` has test results and totals (`schemaVersion: 1`).
+- `junit.xml` includes an error if the run stopped early.
+- `schedule.json` lets you [replay the worker queues](guide.md#replay-worker-queues).
+- `session.json` shows [where the time went](guide.md#read-the-numbers).
 
-Dyno saves results before reporting completion, including accepted outcomes on signals, browser loss, and app failure. A force kill or machine failure can't flush results. Storage errors fail the CLI, and partially written run folders aren't published as reports. With copying enabled, a source image removed before saving appears as **Screenshot unavailable**.
+Tests without results show up as `not-run`. Look for `captured` on screenshots with a relative `path` and `url`. If you skipped copying images, you’ll see `omitted` and a reason. If a file went missing, you’ll see **Screenshot unavailable**.
 
-Reports contain test output and source excerpts. Dyno doesn't save config, fixtures, connection keys, or launch tokens in them.
+A crash can cost you results. A write error fails the command. Dyno won’t publish a half-written report.
+
+Check logs and source excerpts for secrets before sharing.
 
 ### Repeated-run reports
 
-`--repeat` writes `.dyno/reports/repeat-<session-id>/`. Open its `index.html` for aggregate counts and the first failure. `batch.json` records the root seed, test-bundle fingerprint, browser identity, original selection, and observed outcomes. Skipped and unfinished tests stay separate from passes. The batch's `junit.xml` gives each test execution its round number, so a later pass cannot replace an earlier failure.
+Open `.dyno/reports/repeat-<session-id>/index.html` for totals and the first failure. `batch.json` records the seed, bundle fingerprint, browser, selection and results.
 
-`rounds.jsonl` records completed and interrupted rounds, per-test outcomes, and paths to their worker schedules under `schedules/`. Full portable reports are retained under `runs/` for failed or interrupted rounds and the final round. Those reports include PNGs when `reportImages` is enabled. Successful intermediate rounds keep compact evidence. Session timing lives once in the batch folder.
+`rounds.jsonl` lists each round’s results and points to its file in `schedules/`. Look in `runs/` for full reports on failures, interruptions and the last round.
 
-Round evidence and retained reports share a 256 MiB budget. Reaching it stops repetition, marks unavailable evidence explicitly, and preserves accepted counts in `batch.json`. The aggregate summary, final compact outcome record, and session timing are saved outside that budget so a limit cannot hide a failure or stop reason. Batch metadata updates after each saved round. HTML and JUnit are finalized on shutdown. Storage failures also fail the command. Copy the whole batch folder to keep its relative report and image links. Printed commands refer to the original local paths.
+Dyno stops repeating at 256 MiB of round data and reports. You still get totals, session timings and the reason it stopped. Copy the whole folder to keep links working. Rerun commands use the original paths.
 
 ## Understand where time goes
 
-If a run took 30 seconds and your slowest test only took two, where did the rest go? Open **Slowest tests** in the reporter, pick a test and look at **Timings**. You’ll see how long it spent starting up, running hooks, navigating and taking screenshots.
+Open **Slowest tests** in the reporter. Pick a test, then open **Timings**. You’ll see how long Dyno spent loading the page, running hooks and taking screenshots.
 
-Use `step()` to group work you’d recognize from the app. Now you can see how long it took to save a contact, including the wait for confirmation.
+How long did it take to save a contact? Wrap the whole thing in `step()`, including the wait for confirmation.
 
 ```js
 import { describe, test } from '@dyno-test/dyno';
@@ -826,67 +797,65 @@ describe('Contacts', () => {
 });
 ```
 
-Use steps in hooks too. Await them before finishing. They return the callback's value and preserve its error. Custom Interactor actions stay inside the enclosing test or hook unless you add a named step.
+You can use `step()` in hooks too. Await it to get the callback’s result or error.
 
 ### Read the numbers
 
-Durations include waiting, not just CPU work. Nested steps include their children and parallel operations overlap, so don't add all rows together. Debug pauses are included and marked. Requests end when headers arrive. Body reading belongs to the surrounding step.
+Times include waiting and pauses. Parent steps include their children, and parallel steps overlap. Don’t add up the rows. Request timing stops at the headers. Reading the body counts toward the surrounding step.
 
-Check `session.json` when browser tests are fast but the command is slow. It separates config, bundling, project setup, server readiness, browser startup/results, and cleanup. Cleanup includes report saving and stopping the app and browser.
+Tests look fast but the command takes forever? Open `session.json`. It breaks out bundling, setup, server and browser startup, reporting and cleanup.
 
 ```sh
 jq '.performance.slowestTests' .dyno/reports/<run-id>/run.json
 jq '.timings.entries | sort_by(-.duration)' .dyno/reports/<run-id>/session.json
 ```
 
-### Use timings in tools and agents
+### Read timings in JSON
 
-JSON test events and saved results include `timings: { duration, entries, truncated }`. `performance.slowestTests` ranks up to five tests and their slowest work. Use these to compare runs or identify the next workflow to investigate.
+Start with `performance.slowestTests` for the five slowest tests and what took longest in each. JSON events and saved results include `timings` with `duration`, `entries` and `truncated`.
 
 <details>
 <summary>Timing fields and clocks</summary>
 
-Each entry has `id`, `kind`, `name`, `start`, `duration`, and `status` (`passed`, `failed`, or `cancelled`). Operations and steps include `phase`. Test numbers are milliseconds from that runtime's monotonic clock. Hook rows retain function names and execution order.
+Each entry has `id`, `kind`, `name`, `start`, `duration` and `status`. Steps and operations also have `phase`. Times are in milliseconds on that test’s clock.
 
-Single-worker summaries include `outsideTestsDuration` when run duration is available. It covers time outside accepted test runtimes, including frame startup, reporting, and between-test inspection. With multiple workers, `coordination` shows elapsed time separately from the sum of browser work. Its clock starts at the first registered catalog and ends after terminal draining, before report persistence.
+For one worker, `outsideTestsDuration` covers time between and around tests. With several workers, `coordination` measures elapsed time from the first test list through cleanup, before saving reports.
 
-Worker timings show assigned execution, handoff after result acceptance, queue time for assigned requests, and remaining unassigned time. Handoff includes document retirement, project cleanup, and final completion waiting. `projectCleanupDuration` is already part of handoff. Don't add it again. Unassigned time includes waiting after the last assignment.
+Worker timings separate execution, handoff, queue time and idle time. Handoff already includes `projectCleanupDuration`.
 
-Session timing uses its own clock and includes startup, report writing, and shutdown. It stays `running` until resources close, then is finalized atomically with a `session-timing` event. Watch and manual runs share one session across browser runs. The final report write itself is outside measured wall time. `browserCleanup.graceful` and the `browser-stopped` event show whether process cleanup was forced.
+Watch and manual runs share a session clock. The `session-timing` event arrives after shutdown. Check `browserCleanup.graceful` to see if Dyno forced the browser to quit.
 
 </details>
 
-Each test keeps up to 500 entries. `truncated` tells you how many were left out. If the test couldn’t report timings, the field is absent. Request labels leave out queries, bodies and headers. Keep secrets out of step and screenshot names because they show up in reports.
+Dyno keeps 500 entries per test. `truncated` counts the rest. Missing timings mean the test couldn’t report them. Keep secrets out of step and screenshot names.
 
 ### Time the contact demo
 
-From a Dyno checkout with dependencies and Chromium installed, run the [contact demo](../examples/demo) 50 times in one session.
+From a Dyno checkout with dependencies and Chromium installed, stop the [demo server](../examples/demo) if it’s running.
 
 ```sh
 time node bin/dyno.js --config examples/demo/dyno.config.js --repeat 50
 ```
 
-Start with the demo server stopped. Dyno starts it once and reuses the browser across rounds. Each round runs two tests with fresh documents. Check that all 100 executions passed. Use the elapsed time from `time` for the whole command, including CLI startup.
+Dyno starts the app and browser once. Each of the 50 rounds runs both tests with fresh pages. Check that all 100 passed and use the elapsed time from `time`.
 
-We ran the command five times on macOS with an Apple M4 Max, Node 24.22.1 and one headless Chromium worker. The elapsed times were 6.16, 5.71, 5.83, 5.80 and 5.87 seconds. The median was 5.83 seconds.
+On an M4 Max with Node 24.22.1 and one headless Chromium worker, we got 6.16, 5.71, 5.83, 5.80 and 5.87 seconds. The median was **5.83 seconds**.
 
-For your app, run the same selection before and after a change. Keep the browser, workers, test data and screenshots the same. Compare the full command time as well as the individual steps.
+For a fair comparison, keep the app build, data, browser, workers and screenshots the same.
 
 ### Compare two runs
 
-In this example, one test imports 500 contacts. The import takes 1.24 seconds in the first run and 180 milliseconds in the second. That one change brings the suite from 2.39 seconds down to 1.33. In the interactive chart, select the long, flat stretch to see the slow test. Then choose **Compare runs**.
+Click the flat stretch. Importing 500 contacts took 1.24 seconds. Hit **Compare runs** to see the import drop to 180 ms. The dotted line is the first run.
 
 ## Code coverage
 
-Did any of your checkout tests hit the expired card branch? Run `npx dyno --coverage` with an instrumented build to find out. If the branch ran, read the test too. It might never check whether the customer saw a useful error.
-
-Dyno prints a summary and saves coverage beside the run report. You can collect it in both managed and manual browsers.
+Did a checkout test hit the expired card branch? Run `npx dyno --coverage` to find out. Then check whether the test actually looked for the error message.
 
 ### Instrument your app
 
-Your app's build adds Istanbul counters to the code it serves. Existing Istanbul build plugins work with Dyno's collector. Enable them when `process.env.DYNO_COVERAGE === '1'`. Dyno sets that variable on app servers it starts for coverage runs. A reused server must already serve an instrumented build.
+Use your Istanbul plugin when `process.env.DYNO_COVERAGE === '1'`. Dyno sets that flag on servers it starts. If you reuse a server, make sure it’s already serving instrumented code.
 
-You can also use Dyno's Node helper to instrument compiled JavaScript. Call it after your compiler and before bundling, with the compiler's source map. Keep instrumentation off in normal development and production builds.
+Or call Dyno’s Node helper after compiling to JavaScript and before bundling. Pass the compiler’s source map.
 
 ```js
 import { instrumentCoverage } from '@dyno-test/dyno/coverage';
@@ -899,11 +868,11 @@ let result = instrumentCoverage({
 // Serve result.code, preserve result.map, and save result.coverage in your baseline.
 ```
 
-Compile TypeScript, JSX, and framework templates to JavaScript first. The helper uses `globalThis` directly, so your app's CSP doesn't need `unsafe-eval`.
+The helper uses `globalThis`. You don’t need `unsafe-eval` in your CSP.
 
 ### Include files you never visit
 
-Instrument every included source module during the app build, including lazy routes that tests may never load. Save each helper result's `coverage` under its `path` in a JSON object before the server reports ready. These zero-hit entries form an Istanbul baseline. The baseline must come from the same build as the served code. Include `sourcesContent` in compiler maps so source changes can be checked even when their counter locations stay the same.
+Instrument every module, including lazy routes. Before the server starts, save each result’s `coverage` under its `path` in one JSON file. That’s your baseline. Build it alongside the app and include `sourcesContent` so Dyno can spot stale code.
 
 ```js
 export default {
@@ -918,29 +887,27 @@ export default {
 };
 ```
 
-Paths are relative to the config directory. Include and exclude rules match original source paths after mapping. Without a baseline, the report says **loaded files** and leaves unvisited modules out of the percentage. Thresholds apply to that reported set.
+Paths start at the config directory. Filters match original source files. Without a baseline, only loaded files count toward the totals and thresholds.
 
-Coverage is off by default. Set `enabled: true` to collect on every run, or use `--coverage` when you need it. `--no-coverage` turns it off for one run.
+Coverage is off by default. Use `--coverage` for one run or set `coverage.enabled` to `true`. Override it with `--no-coverage`.
 
-The helper keeps Istanbul's hash of the counters and source-map data. Without `sourcesContent`, same-length edits can keep that hash. Include source content and rebuild the baseline with the app.
-
-`examples/coverage` includes a small app build that compiles TypeScript, instruments each module, writes a baseline, and serves the result. From the repository, run `node bin/dyno.js --config examples/coverage/dyno.config.js --coverage`.
+Try the [example](../examples/coverage) with `node bin/dyno.js --config examples/coverage/dyno.config.js --coverage`.
 
 ### Saved coverage
 
-Coverage artifacts live under the saved run's `coverage/` folder. Choose `text`, `html`, `lcov`, `json`, or `json-summary` reporters. HTML shows original source when source maps contain `sourcesContent`. JSON preserves Istanbul data for other tools. Configured thresholds fail the command when a metric falls short.
+Open `coverage/` in the run report. Choose `text`, `html`, `lcov`, `json` or `json-summary`. Include `sourcesContent` for original source in HTML. Missing a threshold fails the run.
 
-Dyno collects from the app's main window across navigation and cleanup. Workers, service workers, embedded frames, and server-side rendering need separate collectors. Crashes and forced shutdown can lose final counters. The saved report marks incomplete collection. Collection failures fail the command while preserving completed test results.
+Dyno collects from the main app window in managed and manual runs. Frames, workers and server code need their own collectors. Collection errors fail the command but keep completed results. A crash can leave gaps.
 
 ## Concurrent runs
 
-Start with one worker. Before you add a second, ask what happens if one test deletes the contact another test is editing. Give each worker its own data first, then try `npx dyno --workers 4` and [compare run times](guide.md#understand-where-time-goes).
+One test deletes the contact another test is editing. Sound familiar? Give each worker its own data before you try `npx dyno --workers 4`. Then [compare run times](guide.md#understand-where-time-goes).
 
-Dyno uses one managed browser with private worker contexts, gateways, and app resources. Tests keep their hooks and fresh documents. The reporter combines results in catalog order. Manual runs use one worker. Explicitly combining `--manual --workers 4` fails.
+Workers share one managed browser. Each gets a private browser context and gateway. Manual runs use one worker.
 
 ### Give each worker its own resources
 
-Return `createWorker` from Node setup so each worker can start its own copy of the app.
+Return `createWorker` from your Node setup.
 
 ```js
 import { prepareBuild, startTestProject } from './support/project.js';
@@ -954,15 +921,15 @@ export default async function setup({ session, signal, onCleanup }) {
 }
 ```
 
-These helpers belong to your project. `worker` has a string `id` and numeric `index`. Each call returns `{ webServer, env, fixtures, beforeExecution, drain, teardown }`, overriding setup defaults. Share immutable build output. Keep databases, queues, files, and mutable app state private. A deliberately stateless app can share a server.
+Your helpers can share a build. Keep databases, files, queues and sessions separate. Each worker has a string `id` and numeric `index`. Return `webServer`, `env`, `fixtures`, `beforeExecution`, `drain` or `teardown` to override setup defaults.
 
-If setup starts the server, return its URL with `command: undefined` and `reuseExistingServer: true`. Register each resource's cleanup with `onCleanup` before starting the next step. Callbacks run once in reverse order, even if setup fails. Register them before the factory returns. A returned `teardown` joins the same stack. Don't register it twice. Worker teardown runs before shared teardown.
+If setup starts the server, return its URL with `command: undefined` and `reuseExistingServer: true`. Register cleanup once with `onCleanup` or `teardown`. Dyno runs callbacks in reverse order, workers first, even if setup fails.
 
-The frozen `session.id` stays the same across workers and watch reruns. Include it with the worker ID in private resource names so simultaneous Dyno sessions stay separate. This setup works with one worker too.
+Name resources with both `session.id` and `worker.id` so two runs can’t collide.
 
 ### Protect shared resources
 
-If two tests write to the OS clipboard, declare that shared resource so they run one at a time.
+Only one test can use the system clipboard at a time. Tell Dyno which tests need it.
 
 ```js
 test('copies a token', async ({ I }) => {
@@ -970,7 +937,7 @@ test('copies a token', async ({ I }) => {
 }, { resources: ['clipboard'] });
 ```
 
-Dyno reserves these resources together until it retires the document and finishes project cleanup. Other tests can continue if their resources are free. Global Pause stops new assignments at test boundaries. `app.pause()` holds only its worker. Stop or worker loss saves accepted results and images, drains, and closes the run. Dyno doesn't automatically retry tests or workers.
+Dyno reserves all requested resources through cleanup. Other tests can keep running. **Pause** stops new tests across workers. `app.pause()` pauses one worker. Losing a worker ends the run. Dyno saves results and screenshots without retrying.
 
 ### Randomize order
 
@@ -979,7 +946,7 @@ dyno --random
 dyno --seed issue-184
 ```
 
-The seed appears in CLI output, Run info, and saved reports. It preserves priority for the same test IDs, including when filtering. It doesn't control app randomness or asynchronous timing.
+Find the seed in the CLI, Run info or saved report. It repeats test priority, even with filters. Your app’s timing and randomness can still vary.
 
 ### Replay worker queues
 
@@ -987,20 +954,20 @@ The seed appears in CLI output, Run info, and saved reports. It preserves priori
 dyno --replay .dyno/reports/<run-id>/schedule.json
 ```
 
-`schedule.json` records assignments and completion order. Replay restores worker queues and count, not network or timer interleaving. The bundle fingerprint and catalog must match. An explicit `--workers` must match too. Selection flags, seeds, and `--watch` can't combine with replay.
+`schedule.json` restores the worker count and queues. The test bundle, test list and any explicit `--workers` must match. Leave out filters, seeds and `--watch`.
 
-A completed schedule replays its full selection. An interrupted one replays attempted tests, including the unfinished assignment, and reports omitted unassigned tests. Those tests never count as passed. App code outside the test bundle, backend data, and application randomness remain yours to control. The last app stays available until shutdown, which is recorded in `session.json`.
+An interrupted run replays only the tests it started, including the unfinished one. You’ll see which tests never got a turn.
 
 ## Screenshots
 
-A screenshot of a loading spinner can be perfectly valid and completely useless. Check that the dashboard is ready before you capture it. If the chart loads separately, wait for its data too.
+Wait for the dashboard to load before you take the screenshot. Otherwise you might get a great shot of the spinner.
 
 ```js
 await I.find('Dashboard').visible();
 let image = await app.screenshot('dashboard', { fullPage: true });
 ```
 
-Managed browsers capture the original app page with the reporter hidden. The default is a viewport image. `fullPage: true` captures the whole page without changing its configured viewport. Chromium briefly pauses app JavaScript during full-page and element captures so its temporary resize cannot reach app handlers. Queued callbacks resume afterward. CSS animation and backend work continue. The result includes `path`, `url`, dimensions, and pixel ratio. Images appear in the live reporter. Enable `reportImages` to include them in [saved reports](guide.md#saved-reports).
+Dyno hides the reporter and captures the viewport by default. Use `fullPage` for the whole page. You get the path, URL, dimensions and pixel ratio. Turn on `reportImages` to include PNGs in [saved reports](guide.md#saved-reports).
 
 ### Choose what to capture
 
@@ -1017,21 +984,21 @@ await app.screenshot('card', {
 });
 ```
 
-Masks cover current app elements in the PNG. `maskColor` takes an opaque `#RRGGBB` color. Element capture uses the element's document bounds, including content below the fold, without scrolling or resizing. Fractional edges round outward. Element capture can't combine with `fullPage` or masks.
+`mask` covers elements with a solid color (`#RRGGBB`). To capture one element, pass `element` alone. Dyno includes offscreen content and rounds the edges out.
 
-Animations and carets stay unchanged by default. With suppression enabled, finite animations finish, infinite animations pause, and temporary styles are removed afterward. Dyno waits for fonts and checks the document and dimensions, but other app work can continue. Use Interactor to choose the state first.
+Dyno waits for fonts. Chromium briefly pauses JavaScript for element and full-page captures. CSS and server work can continue. With animations disabled, finite animations finish and looping ones pause. Dyno removes temporary styles afterward.
 
-Always await captures and viewport changes. They run in order. Navigation, Stop, resize, or lost ownership invalidates pending captures. Leaving operations unfinished fails the test or hook.
+Await screenshots and resizes in order. Navigation, resizing or stopping can cancel a pending capture. Unfinished work fails the test.
 
 ### Manual browsers
 
-URL-only runs can't take screenshots. Required captures fail. Use `{ optional: true }` only when the functional test is useful without an image. Dyno returns and reports a skipped image. Provider and storage errors still fail.
+Manual runs can’t capture images. Use `{ optional: true }` if the test still makes sense without one. Dyno marks the image skipped. Capture and storage errors still fail.
 
-Ordinary runs keep reported source PNGs after cleanup. Interrupted runs discard unreported images, and `--repeat` removes source PNGs after each saved round. Capture metadata includes the browser/provider/version, viewport, and pixel ratio. Dyno saves attachments. Your visual-comparison service owns baselines and diffs.
+Dyno keeps reported PNGs from ordinary runs. `--repeat` removes the originals after saving each round. Your comparison tool handles baselines and diffs.
 
 ## Viewport sizing
 
-Does the menu still open on a narrow screen? Managed runs start at 1280 × 800 CSS pixels. Set `viewport` in config for the whole suite, or resize the app for one test.
+Managed browsers start at 1280 × 800 CSS pixels. Set `viewport` in config or resize one test to check the mobile menu.
 
 ```js
 await app.setViewport({ width: 390, height: 844 });
@@ -1040,15 +1007,15 @@ await I.click('Menu');
 await I.find('Account settings').visible();
 ```
 
-The next test restores its default size. These dimensions change desktop layout. They don't emulate touch input, a phone's OS, or its physical screen.
+The next test gets the default size back. Resizing changes the layout. It doesn’t give you a phone’s OS, screen or touch input.
 
-Manual runs use the actual window. A browser can't reliably resize its own tab, so a matching `app.setViewport` request succeeds and a different size fails. Fixed config dimensions must match too. Resize the window yourself or use a managed browser.
+In manual mode, resize the window yourself. Dyno checks that it matches the size you requested.
 
 ## Native browser actions
 
-Who handles the key you’re pressing? If it’s your app’s search shortcut, use `I.press`. If you’re checking where Tab moves focus, the browser has to do that work. Use `I.nativePress` in a managed browser.
+Testing a search shortcut? Use `I.press`. Testing where Tab moves focus? Let the browser handle it with `I.nativePress`.
 
-Keep ordinary clicks, typing, scrolling and assertions in Interactor. For a scrollable component, call `scrollBy` or `scrollTo` in a custom action. Use `nativeHover` for a menu that opens with CSS `:hover`.
+Use `nativeHover` for CSS hover. For scrolling, call `scrollBy` or `scrollTo` in a custom interactor.
 
 ```js
 await I.find('Name').then.focus();
@@ -1059,9 +1026,9 @@ await I.find('Sign out').visible();
 await I.nativeMove({ x: 0, y: 0 });
 ```
 
-These work with scopes and custom interactors. `nativePress` uses the focused element. It doesn't focus a selector for you. Hover scrolls to a visible point that receives pointer input. Stale or covered targets fail. After an action navigates, assert on the destination with Interactor.
+`nativePress` uses the focused element. Hover scrolls the target into view and fails if it’s stale or covered. Both work inside scopes and custom interactors.
 
-Use `app.native.drag(from, to)` when a control captures the pointer with `setPointerCapture()`. Both points must be inside the app viewport. Measure a visible target in CSS pixels before dragging it.
+If your control captures the pointer, drag between two points inside the viewport. Measure them in CSS pixels.
 
 ```js
 let handle = await I.find('$(button[aria-label="Resize sidebar"])');
@@ -1070,7 +1037,7 @@ let from = { x: left + width / 2, y: top + height / 2 };
 await app.native.drag(from, { x: from.x + 120, y: from.y });
 ```
 
-Use `setColorScheme('dark' | 'light' | 'no-preference')` for system appearance. `blockExternalRequests()` blocks app-page HTTP requests outside the gateway origin and records up to 1,000 recent URLs. `blockedRequests()` returns them. It doesn't block WebSockets, service-worker traffic, or companion requests. Both settings reset between tests.
+`app.native.setColorScheme()` accepts `dark`, `light` or `no-preference`. `blockExternalRequests()` blocks external HTTP requests from the app page. `blockedRequests()` lists the last 1,000 URLs. WebSockets, service workers and the test window are unaffected.
 
 ### Handle a dialog
 
@@ -1083,38 +1050,38 @@ await app.native.withDialog({
 });
 ```
 
-The optional message must match exactly. You can also dismiss a dialog or supply prompt `text`. Await the scope, including when the callback navigates. It returns the callback's result.
+If you pass a message, it has to match exactly. You can dismiss the dialog or supply prompt `text`. Await `withDialog` to get the callback’s result.
 
 ### Choose supported features
 
-`app.native.capabilities` tells you what this browser supports. Required calls fail when unavailable. Manual runs have no native capabilities. Managed support varies by engine. See the [browser support table](browsers.md#native-capabilities).
+Check `app.native.capabilities` or the [browser table](browsers.md#native-capabilities). Unsupported actions fail. Manual runs have no native actions.
 
-Use `grantPermissions([...])`, `enableVirtualAuthenticator()`, `disableVirtualAuthenticator()`, `setOffline(boolean)`, or `setReducedMotion('reduce' | 'no-preference')` before or after navigation. State resets before the next test, including after failure. Failed cleanup ends the managed session, and each operation appears in timings.
+Set permissions, motion preferences, offline mode or a virtual authenticator before or after navigation. Dyno times each call and resets state between tests. If cleanup fails, the session ends.
 
-Virtual authenticators and app offline require Chromium. Your app still performs real passkey registration and validation. Offline keeps companion HTTP connected, but Chromium can change its `navigator.onLine` too. This isn't fully isolated offline state.
+Offline mode and virtual authenticators need Chromium. Your app handles real passkeys. The test window stays connected even if Chromium changes its `navigator.onLine`.
 
 ### Read browser console messages
 
-`app.native.consoleMessages()` returns up to 100 recent entries with increasing `id`, `type`, and `text` (up to 4,000 characters). Save the highest ID before a workflow to find newer messages. Browser-generated warnings are included. These entries aren't automatically copied to reports.
+`app.native.consoleMessages()` returns the last 100 messages, including browser warnings. Each has an increasing `id`, a `type` and up to 4,000 characters of `text`. Keep the highest ID to spot new messages. Reports don’t automatically include them.
 
 ## Current limits
 
-Dyno tests web UI. Keep platform UI tests for native iOS and macOS apps, and real-device checks for behavior a desktop viewport can't prove.
+Dyno tests web apps. Check native UI and device-specific behavior on the device.
 
 ### Browser support
 
-The runner needs ES2022 and modern APIs, including `AbortSignal.timeout`, `AbortSignal.any`, `Promise.withResolvers`, `crypto.getRandomValues`, and `EventSource`. Older browsers, including historical WebOS builds, need compatibility work. Phones, iOS, and TVs still need verification of companion popups and background execution. See [browser setup](browsers.md#known-limits).
+You’ll need ES2022, `AbortSignal.timeout`, `AbortSignal.any`, `Promise.withResolvers`, `crypto.getRandomValues` and `EventSource`. On phones and TVs, [check popups and background tabs](browsers.md#known-limits).
 
-Ordinary Interactor actions use DOM methods and synthetic events. Use explicit native actions for browser defaults or trusted input. Dyno doesn’t reach into closed shadow roots, manage downloads, record test videos, compare visual baselines or serve the gateway over HTTPS.
+Interactor uses DOM events. Use [native actions](guide.md#native-browser-actions) for browser defaults. Dyno can’t reach closed shadow roots, manage downloads, record video or compare screenshots.
 
 ### App origins and isolation
 
-The gateway uses HTTP. Secure cookies and secure-context features may need a different test origin. HTML routes, including fixtures, need the app's opener and agent-cluster isolation headers. Changing policy can disconnect the companion even on the same origin.
+The gateway serves HTTP. Check your origin if secure cookies or secure browser APIs fail. Keep opener and agent-cluster headers consistent across pages and fixtures.
 
-Avoid changing `window.name` during a run. Dyno uses it to keep the companion connected. Tests and app code have separate contexts but share an origin. This isn't a security sandbox. An infinite loop can freeze the browser. Node can stop a managed browser, but can't recover a manual browser's event loop.
+Leave `window.name` alone. Dyno uses it to stay connected. The test and app share an origin. An infinite loop can freeze both. Node can stop a managed browser. You’ll have to close a manual one yourself.
 
 ### Run limits
 
-The gateway rejects unknown Host headers and foreign WebSocket origins. Event and command requests have a 1 MB limit. Large observer views stream in bounded records. A slow reader may disconnect without losing accepted results or saved output.
+The gateway rejects unknown hosts and foreign WebSocket origins. Commands and events have a 1 MB limit. A slow reader can disconnect without losing saved results.
 
-Up to 20 browser runs can be active. Dyno drops finished runs as new ones join. If all 20 are still active, finish or close one before joining again.
+Up to 20 runs can stay active. Close one before starting a 21st.

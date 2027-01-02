@@ -85,7 +85,7 @@ export async function generate() {
   }
   let [heading, ...browserGuide] = (await read('docs/browsers.md')).split('\n');
   await page('guides/browsers', { title: heading.slice(2) }, browserGuide.join('\n'));
-  await page('example', { title: 'A complete test' }, `The first test submits a name and waits for the server’s response to show up on the page. The second opens the form again and checks its starting state. The demo resets the form on every page load. If your app remembers a draft, your setup needs to clear it.\n\nTry it with the [demo app](../examples/demo). From the root of a Dyno checkout with dependencies and Chromium installed, run the following command.\n\n\`\`\`sh\nnode bin/dyno.js --config examples/demo/dyno.config.js --ui\n\`\`\`\n\n\`\`\`js\n${(await read('examples/demo/tests/contact.test.js')).trim()}\n\`\`\`\n`);
+  await page('example', { title: 'A complete test' }, `Save a name and check the confirmation. Open the form again and it’s empty. The [demo app](../examples/demo) clears it on every page load. If your app saves drafts, clear them in setup.\n\nOnce you’ve installed the dependencies and Chromium, run this from the root of the Dyno repo.\n\n\`\`\`sh\nnode bin/dyno.js --config examples/demo/dyno.config.js --ui\n\`\`\`\n\n\`\`\`js\n${(await read('examples/demo/tests/contact.test.js')).trim()}\n\`\`\`\n`);
   let cli = guides.get('cli').body + '\n';
   for (let command of ['', 'run', 'init', 'doctor', 'browsers', 'install']) {
     let { stdout } = await exec(process.execPath, [join(root, 'bin/dyno.js'), ...(command ? [command] : []), '--help'], { cwd: root });

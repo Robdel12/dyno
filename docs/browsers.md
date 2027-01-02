@@ -1,37 +1,35 @@
 # Browser setup
 
-Start with Chromium. Dyno includes Playwright Core to launch and control managed browsers. You download the browser once. Your tests and Interactor run in the browser itself.
+Start with Chromium. Dyno uses Playwright Core to launch it. Your tests run in the browser.
 
 ```sh
-npx dyno install                      # Chromium, the default
+npx dyno install
 npx dyno --ui
-npx dyno install --browser firefox
-npx dyno --browser firefox --ui
-npx dyno install --browser webkit
-npx dyno --browser webkit
 ```
 
-Runs never download browsers. On Linux, `dyno install --with-deps` also installs [system dependencies](https://playwright.dev/docs/browsers#install-system-dependencies) and may need administrator access. Use `dyno browsers` to see downloaded builds and paths.
+You only need to install each build once. Run `npx dyno browsers` to see what’s installed and where. On Linux, add `--with-deps` to `dyno install` for [system dependencies](https://playwright.dev/docs/browsers#install-system-dependencies). You may need admin access.
 
 ## Choose a browser
 
-| Browser | How to run |
-| --- | --- |
-| Chromium, Firefox, WebKit | Install its matching build, then use `--browser` |
-| Installed Chrome or Edge | `dyno --browser chrome` or `--browser edge` |
-| Stock Safari, other browsers and devices | `dyno --manual`, then open the printed URL |
+| Browser | Install | Run |
+| --- | --- | --- |
+| Chromium | `dyno install` | `dyno` |
+| Firefox | `dyno install --browser firefox` | `dyno --browser firefox` |
+| WebKit | `dyno install --browser webkit` | `dyno --browser webkit` |
+| Chrome or Edge | Use your local install | `dyno --browser chrome` or `dyno --browser edge` |
+| Safari or another device | Use the browser on that device | `dyno --manual` |
 
-If you need to check Safari, open the test URL in Safari itself. WebKit is useful for catching engine differences, but the two browsers can behave differently. Dyno checks Chrome and Edge at launch. Each managed worker gets a private browser context with screenshot and viewport support.
+WebKit can catch engine differences. If you need to know what happens in Safari, run the test in Safari.
 
 ## Open the URL yourself
 
-Manual runs need no local browser installed. Open the printed URL and click **Start tests** if the popup was blocked. Keep the app and companion windows open. Use `--manual --host 0.0.0.0` to reach Dyno from another device.
+Run `npx dyno --manual` and open the URL it prints. Add `--host 0.0.0.0` to try it on another device. If the popup gets blocked, click **Start tests**. Keep both windows open.
 
-Manual runs use the window you opened. A required screenshot fails. An optional one shows up as skipped. If you specify a [viewport size](guide.md#viewport-sizing), it has to match the actual window.
+In manual mode, a required screenshot fails and an optional one gets skipped. Any [viewport size](guide.md#viewport-sizing) you set has to match the window.
 
 ## Native capabilities
 
-Use [native actions](guide.md#native-browser-actions) when you need the browser to handle something like Tab order. Check `app.native.capabilities` if you run the same test in several browsers. If the test requires an unsupported action, Dyno fails it.
+Each managed worker gets a private browser context. Use [native actions](guide.md#native-browser-actions) for things like checking Tab order. Check `app.native.capabilities` before using an action that’s optional for your test. Unsupported actions fail.
 
 | Feature | Chromium / Chrome / Edge | Firefox | WebKit | Manual URL |
 | --- | --- | --- | --- | --- |
@@ -43,20 +41,24 @@ Use [native actions](guide.md#native-browser-actions) when you need the browser 
 | Virtual authenticator | Yes | Unavailable | Unavailable | Unavailable |
 | App network offline | Yes | Unavailable | Unavailable | Unavailable |
 
-Native state resets between tests. Cookies, storage, and backend cleanup remain your project's responsibility. Chromium offline keeps companion HTTP connected, but can change its `navigator.onLine` too.
+Dyno resets native settings between tests. You still need to clear cookies, storage and app data. In Chromium, going offline keeps the companion window’s HTTP connection open but can change its `navigator.onLine`.
 
-Set `browser.locale` and `browser.timezoneId` when creating managed contexts. `browser.deviceScaleFactor` accepts finite values from 1 to 3, including fractional ratios. Set `browser.hasTouch` for touch input, `browser.isMobile` for mobile viewport behavior, and `browser.userAgent` when needed. Firefox does not support `isMobile`. These are browser context settings. They do not reproduce a phone’s OS or hardware.
+## Try a different device
+
+Set `browser.locale`, `browser.timezoneId` and `browser.userAgent` in your config. For a higher pixel density, set `browser.deviceScaleFactor` between 1 and 3. Fractions work too.
+
+Use `browser.hasTouch` for touch input and `browser.isMobile` for a mobile viewport. Firefox doesn’t support `isMobile`. To check the actual hardware or OS, open the manual URL on the device.
 
 ## Custom executables
 
-Prefer Playwright's matching builds. Use `--browser-path` or `browser.path` for a compatible executable. Dyno passes it to Playwright without scanning application folders. Extra `browser.args` can break automation. Profile and instance flags are reserved because Dyno owns the session.
+Stick with the matching Playwright build when you can. To try another executable, set `--browser-path` or `browser.path`. Extra `browser.args` can break automation. Dyno reserves profile and instance flags so it can manage the session.
 
 ## Known limits
 
-On macOS, use default headless Chromium for long screenshots. Headed Chromium, Chrome, Edge and custom builds can repeat content in images taller than 16,384 physical pixels. Dyno rejects those captures.
+On macOS, use the default headless Chromium for tall screenshots. Headed Chromium, Chrome, Edge and custom builds can repeat content past 16,384 physical pixels, so Dyno rejects those captures.
 
-Chromium briefly pauses app JavaScript for full-page and element captures. If you’ve paused in DevTools, resume the app before taking the screenshot.
+Chromium briefly pauses app JavaScript for full-page and element screenshots. If you’re paused in DevTools, resume first.
 
-We test Chromium, Firefox and WebKit on Linux and check macOS locally. Windows, phones and TVs still need verification. Manual browsers need [modern APIs](guide.md#current-limits) and must allow the companion window to open and run in the background.
+We test Chromium, Firefox and WebKit on Linux and check macOS locally. We haven’t verified Windows, phones or TVs yet. Manual browsers need [modern APIs](guide.md#current-limits) and must let the companion window run in the background.
 
-For launch failures, check `dyno browsers`, then run `dyno doctor` with that browser. Include its diagnostic when reporting a problem. A failed launch is an error. Dyno never silently switches browsers.
+If a browser won’t launch, Dyno stops. Check `dyno browsers`, then run `dyno doctor` with the same browser and share the output when you report the problem.

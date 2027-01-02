@@ -1,14 +1,12 @@
 /**
  * @guide coverage Code coverage
- * Did any of your checkout tests hit the expired card branch? Run `npx dyno --coverage` with an instrumented build to find out. If the branch ran, read the test too. It might never check whether the customer saw a useful error.
- *
- * Dyno prints a summary and saves coverage beside the run report. You can collect it in both managed and manual browsers.
+ * Did a checkout test hit the expired card branch? Run `npx dyno --coverage` to find out. Then check whether the test actually looked for the error message.
  *
  * ## Instrument your app
  *
- * Your app's build adds Istanbul counters to the code it serves. Existing Istanbul build plugins work with Dyno's collector. Enable them when `process.env.DYNO_COVERAGE === '1'`. Dyno sets that variable on app servers it starts for coverage runs. A reused server must already serve an instrumented build.
+ * Use your Istanbul plugin when `process.env.DYNO_COVERAGE === '1'`. Dyno sets that flag on servers it starts. If you reuse a server, make sure it’s already serving instrumented code.
  *
- * You can also use Dyno's Node helper to instrument compiled JavaScript. Call it after your compiler and before bundling, with the compiler's source map. Keep instrumentation off in normal development and production builds.
+ * Or call Dyno’s Node helper after compiling to JavaScript and before bundling. Pass the compiler’s source map.
  *
  * ```js
  * import { instrumentCoverage } from '@dyno-test/dyno/coverage';
@@ -21,11 +19,11 @@
  * // Serve result.code, preserve result.map, and save result.coverage in your baseline.
  * ```
  *
- * Compile TypeScript, JSX, and framework templates to JavaScript first. The helper uses `globalThis` directly, so your app's CSP doesn't need `unsafe-eval`.
+ * The helper uses `globalThis`. You don’t need `unsafe-eval` in your CSP.
  *
  * ## Include files you never visit
  *
- * Instrument every included source module during the app build, including lazy routes that tests may never load. Save each helper result's `coverage` under its `path` in a JSON object before the server reports ready. These zero-hit entries form an Istanbul baseline. The baseline must come from the same build as the served code. Include `sourcesContent` in compiler maps so source changes can be checked even when their counter locations stay the same.
+ * Instrument every module, including lazy routes. Before the server starts, save each result’s `coverage` under its `path` in one JSON file. That’s your baseline. Build it alongside the app and include `sourcesContent` so Dyno can spot stale code.
  *
  * ```js
  * export default {
@@ -40,19 +38,17 @@
  * };
  * ```
  *
- * Paths are relative to the config directory. Include and exclude rules match original source paths after mapping. Without a baseline, the report says **loaded files** and leaves unvisited modules out of the percentage. Thresholds apply to that reported set.
+ * Paths start at the config directory. Filters match original source files. Without a baseline, only loaded files count toward the totals and thresholds.
  *
- * Coverage is off by default. Set `enabled: true` to collect on every run, or use `--coverage` when you need it. `--no-coverage` turns it off for one run.
+ * Coverage is off by default. Use `--coverage` for one run or set `coverage.enabled` to `true`. Override it with `--no-coverage`.
  *
- * The helper keeps Istanbul's hash of the counters and source-map data. Without `sourcesContent`, same-length edits can keep that hash. Include source content and rebuild the baseline with the app.
- *
- * `examples/coverage` includes a small app build that compiles TypeScript, instruments each module, writes a baseline, and serves the result. From the repository, run `node bin/dyno.js --config examples/coverage/dyno.config.js --coverage`.
+ * Try the [example](../examples/coverage) with `node bin/dyno.js --config examples/coverage/dyno.config.js --coverage`.
  *
  * ## Saved coverage
  *
- * Coverage artifacts live under the saved run's `coverage/` folder. Choose `text`, `html`, `lcov`, `json`, or `json-summary` reporters. HTML shows original source when source maps contain `sourcesContent`. JSON preserves Istanbul data for other tools. Configured thresholds fail the command when a metric falls short.
+ * Open `coverage/` in the run report. Choose `text`, `html`, `lcov`, `json` or `json-summary`. Include `sourcesContent` for original source in HTML. Missing a threshold fails the run.
  *
- * Dyno collects from the app's main window across navigation and cleanup. Workers, service workers, embedded frames, and server-side rendering need separate collectors. Crashes and forced shutdown can lose final counters. The saved report marks incomplete collection. Collection failures fail the command while preserving completed test results.
+ * Dyno collects from the main app window in managed and manual runs. Frames, workers and server code need their own collectors. Collection errors fail the command but keep completed results. A crash can leave gaps.
  */
 
 import { isAbsolute } from 'node:path';
@@ -79,11 +75,8 @@ import { createInstrumenter, readInitialCoverage } from 'istanbul-lib-instrument
  * @api CoverageInstrumentResult
  */
 /**
- * Instrument one compiled JavaScript module for a Dyno coverage run. This Node-only helper does not read files, change environment variables, or write the baseline. The app's build owns those steps.
- *
- * Pass a source map when the JavaScript came from TypeScript, JSX, or another compiler. Instrument modules before bundling so generated bundle helpers do not inflate the reported source coverage.
- *
  * @api instrumentCoverage
+ * In Node, instrument one compiled JavaScript module before bundling. Pass its source map. Your build reads the files and writes the baseline.
  */
 export function instrumentCoverage({ code, filename, inputSourceMap } = {}) {
   if (typeof code !== 'string') throw new TypeError('Coverage instrumentation needs JavaScript code.');
